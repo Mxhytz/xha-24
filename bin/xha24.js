@@ -21,8 +21,9 @@
  *
  * `-` as a file argument means stdin. Binary output is written raw to stdout
  * for `open`/`siv-open`/`commit-open`/`sc-open`, hex for everything else.
- * Since `seal` prints hex, `open` also accepts a `hex:` prefix instead of a
- * file path.
+ * Since the seal commands print hex, the open commands accept `--in-hex` to
+ * read hex text from a file or stdin. They also accept a `hex:` prefix in
+ * place of a file path.
  *
  * ⚠ Experimental. Do not protect real data with this.
  */
@@ -38,7 +39,14 @@ function fail(message, code = 2) {
   process.exit(code);
 }
 
-function readInput(arg) {
+function readInput(arg, { inHex = false } = {}) {
+  if (inHex) {
+    if (typeof arg === 'string' && arg.startsWith('hex:')) return hexToBytes(arg.slice(4));
+    const text = arg === undefined || arg === '-'
+      ? fs.readFileSync(0, 'utf8')
+      : fs.readFileSync(path.resolve(arg), 'utf8');
+    return hexToBytes(text.trim());
+  }
   if (arg === undefined || arg === '-') return new Uint8Array(fs.readFileSync(0));
   if (typeof arg === 'string' && arg.startsWith('hex:')) return hexToBytes(arg.slice(4));
   return new Uint8Array(fs.readFileSync(path.resolve(arg)));
@@ -63,10 +71,11 @@ function noExtra(args, max) {
 }
 
 /** Strip key options from `args` and resolve exactly one key source. */
-function keyArgs(args) {
+function keyArgs(args, { allowHexInput = false } = {}) {
   const positionals = [];
   let file = null;
   let hexFile = null;
+  let inHex = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === '--key-file' || arg === '--key-hex-file') {
@@ -78,9 +87,17 @@ function keyArgs(args) {
       file = arg.slice('--key-file='.length);
     } else if (arg.startsWith('--key-hex-file=')) {
       hexFile = arg.slice('--key-hex-file='.length);
+    } else if (arg === '--in-hex') {
+      inHex = true;
+    } else if (arg.startsWith('--in-hex=')) {
+      fail('--in-hex is a flag and does not take a value');
     } else {
       positionals.push(arg);
     }
+  }
+
+  if (inHex && !allowHexInput) {
+    fail('--in-hex is only valid for open, siv-open, commit-open and sc-open');
   }
 
   const sources = [];
@@ -94,7 +111,7 @@ function keyArgs(args) {
     sources.push([hexFile, () => hexToBytes(fs.readFileSync(path.resolve(hexFile), 'utf8').trim())]);
   }
   if (sources.length > 1) fail('provide exactly one key source: XHA24_KEY, --key-file or --key-hex-file');
-  return { key: sources.length === 1 ? sources[0][1]() : null, args: positionals };
+  return { key: sources.length === 1 ? sources[0][1]() : null, args: positionals, inHex };
 }
 
 function requireKey(parsed) {
@@ -144,11 +161,11 @@ function main(argv) {
       break;
     }
     case 'open': {
-      const parsed = keyArgs(rest);
+      const parsed = keyArgs(rest, { allowHexInput: true });
       const key = requireKey(parsed);
       need(parsed.args, 3);
       noExtra(parsed.args, 3);
-      const pt = xha.open(profile, key, hexToBytes(parsed.args[0]), hexToBytes(parsed.args[1]), readInput(parsed.args[2]));
+      const pt = xha.open(profile, key, hexToBytes(parsed.args[0]), hexToBytes(parsed.args[1]), readInput(parsed.args[2], { inHex: parsed.inHex }));
       if (pt === null) fail('authentication failed', 1);
       process.stdout.write(pt);
       break;
@@ -163,11 +180,11 @@ function main(argv) {
       break;
     }
     case 'siv-open': {
-      const parsed = keyArgs(rest);
+      const parsed = keyArgs(rest, { allowHexInput: true });
       const key = requireKey(parsed);
       need(parsed.args, 3);
       noExtra(parsed.args, 3);
-      const pt = xha.sivOpen(profile, key, hexToBytes(parsed.args[0]), hexToBytes(parsed.args[1]), readInput(parsed.args[2]));
+      const pt = xha.sivOpen(profile, key, hexToBytes(parsed.args[0]), hexToBytes(parsed.args[1]), readInput(parsed.args[2], { inHex: parsed.inHex }));
       if (pt === null) fail('authentication failed', 1);
       process.stdout.write(pt);
       break;
@@ -182,11 +199,11 @@ function main(argv) {
       break;
     }
     case 'commit-open': {
-      const parsed = keyArgs(rest);
+      const parsed = keyArgs(rest, { allowHexInput: true });
       const key = requireKey(parsed);
       need(parsed.args, 3);
       noExtra(parsed.args, 3);
-      const pt = xha.commitOpen(profile, key, hexToBytes(parsed.args[0]), hexToBytes(parsed.args[1]), readInput(parsed.args[2]));
+      const pt = xha.commitOpen(profile, key, hexToBytes(parsed.args[0]), hexToBytes(parsed.args[1]), readInput(parsed.args[2], { inHex: parsed.inHex }));
       if (pt === null) fail('authentication failed', 1);
       process.stdout.write(pt);
       break;
@@ -202,11 +219,11 @@ function main(argv) {
       break;
     }
     case 'sc-open': {
-      const parsed = keyArgs(rest);
+      const parsed = keyArgs(rest, { allowHexInput: true });
       const key = requireKey(parsed);
       need(parsed.args, 2);
       noExtra(parsed.args, 2);
-      const pt = xha.scOpen(profile, key, hexToBytes(parsed.args[0]), readInput(parsed.args[1]));
+      const pt = xha.scOpen(profile, key, hexToBytes(parsed.args[0]), readInput(parsed.args[1], { inHex: parsed.inHex }));
       if (pt === null) fail('authentication failed', 1);
       process.stdout.write(pt);
       break;

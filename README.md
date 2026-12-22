@@ -108,14 +108,19 @@ failure-cleanup behavior.
 
 ```console
 $ node bin/xha24.js hash 256 package.json
-$ node bin/xha24.js seal 256 --key-file key.bin <noncehex> <adhex> message.bin
-$ node bin/xha24.js open 256 --key-file key.bin <noncehex> <adhex> sealed.hex > message.bin
-$ node bin/xha24.js commit-seal 256 --key-hex-file key.hex <noncehex> <adhex> message.bin
-$ node bin/xha24.js commit-open 256 --key-hex-file key.hex <noncehex> <adhex> sealed.hex > message.bin
-$ XHA24_KEY=<keyhex> node bin/xha24.js sc-seal 256 <adhex> message.bin
-$ XHA24_KEY=<keyhex> node bin/xha24.js sc-open 256 <adhex> sealed.hex > message.bin
+$ node bin/xha24.js seal 256 --key-file key.bin <noncehex> <adhex> message.bin > sealed.hex
+$ node bin/xha24.js open 256 --key-file key.bin <noncehex> <adhex> --in-hex sealed.hex > message.bin
+$ node bin/xha24.js commit-seal 256 --key-hex-file key.hex <noncehex> <adhex> message.bin > sealed.hex
+$ node bin/xha24.js commit-open 256 --key-hex-file key.hex <noncehex> <adhex> --in-hex sealed.hex > message.bin
+$ XHA24_KEY=<keyhex> node bin/xha24.js sc-seal 256 <adhex> message.bin > sealed.hex
+$ XHA24_KEY=<keyhex> node bin/xha24.js sc-open 256 <adhex> --in-hex sealed.hex > message.bin
 $ node bin/xha24.js --help
 ```
+
+The seal commands print hex text. Use `--in-hex` when feeding that text back
+to `open`, `siv-open`, `commit-open` or `sc-open`; without it those commands
+read raw bytes. A `hex:...` argument is also accepted in place of a sealed
+file path.
 
 Keys are never accepted as positional arguments, so they do not land in shell
 history or the process list. Use exactly one of `XHA24_KEY` (hex in the
