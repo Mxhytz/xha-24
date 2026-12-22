@@ -1,0 +1,6 @@
+[
+  {"profile":"256","cols":32,"rounds":24,"keyed_kib":64,"permutation":43.682,"permutation_keyed":33.774,"hash":22.022,"seal":16.517,"open":15.216},
+  {"profile":"512","cols":64,"rounds":48,"keyed_kib":64,"permutation":24.724,"permutation_keyed":2.255,"hash":12.132,"seal":1.208,"open":1.266},
+  {"profile":"1024","cols":128,"rounds":96,"keyed_kib":64,"permutation":13.632,"permutation_keyed":1.229,"hash":6.435,"seal":0.511,"open":0.574},
+  {"profile":"256h","cols":32,"rounds":48,"keyed_kib":64,"permutation":20.264,"permutation_keyed":19.352,"hash":11.066,"seal":9.312,"open":9.936}
+]

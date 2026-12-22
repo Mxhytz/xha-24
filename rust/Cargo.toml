@@ -1,0 +1,37 @@
+[package]
+name = "xha24"
+version = "0.2.0"
+edition = "2021"
+description = "XHA-24: experimental sponge-based hash/AEAD (Rust port, for measurement)"
+license = "MIT"
+
+[lib]
+name = "xha24"
+path = "src/lib.rs"
+
+[[bin]]
+name = "xha24-kat"
+path = "src/bin/kat.rs"
+
+[[bin]]
+name = "xha24-bench"
+path = "src/bin/bench.rs"
+
+[[bin]]
+name = "xha24-timing"
+path = "src/bin/timing.rs"
+
+[[bin]]
+name = "xha24-bitslice"
+path = "src/bin/bitslice.rs"
+
+[[bin]]
+name = "xha24-aesni-bench"
+path = "src/bin/aesni-bench.rs"
+
+# The point of this crate is throughput measurement, so be explicit about it.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

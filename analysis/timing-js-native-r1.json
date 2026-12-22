@@ -1,0 +1,78 @@
+{
+  "label": "native-r1",
+  "node": "v24.20.0",
+  "platform": "win32",
+  "arch": "x64",
+  "cpu": "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz",
+  "tier": "native",
+  "profile": "256",
+  "cols": 32,
+  "rounds": 24,
+  "samples": 20000,
+  "warmup": 5000,
+  "batch": 1,
+  "seed": "0x9e3779b9",
+  "trim_fraction": 0.01,
+  "results": [
+    {
+      "name": "control-constant",
+      "n0": 9926,
+      "n1": 10074,
+      "mean0_ns": 47544.675,
+      "mean1_ns": 47071.217,
+      "sd0_ns": 19385.154,
+      "sd1_ns": 16976.821,
+      "diff_pct": -0.995817,
+      "t": 1.818060,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "control-leaky",
+      "n0": 9943,
+      "n1": 10057,
+      "mean0_ns": 44146.567,
+      "mean1_ns": 90493.893,
+      "sd0_ns": 15778.845,
+      "sd1_ns": 32549.258,
+      "diff_pct": 104.985116,
+      "t": -127.071477,
+      "verdict": "LEAK"
+    },
+    {
+      "name": "permute-keyed",
+      "n0": 9928,
+      "n1": 10072,
+      "mean0_ns": 751.264,
+      "mean1_ns": 747.680,
+      "sd0_ns": 288.429,
+      "sd1_ns": 289.699,
+      "diff_pct": -0.477039,
+      "t": 0.867895,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "seal-256",
+      "n0": 10051,
+      "n1": 9949,
+      "mean0_ns": 5301.472,
+      "mean1_ns": 5355.092,
+      "sd0_ns": 2428.020,
+      "sd1_ns": 2747.311,
+      "diff_pct": 1.011414,
+      "t": -1.447341,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "ct-eq",
+      "n0": 10053,
+      "n1": 9947,
+      "mean0_ns": 10794.925,
+      "mean1_ns": 10671.464,
+      "sd0_ns": 4186.563,
+      "sd1_ns": 3922.739,
+      "diff_pct": -1.143701,
+      "t": 2.130777,
+      "verdict": "no evidence"
+    }
+  ]
+}

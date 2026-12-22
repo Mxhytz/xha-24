@@ -1,0 +1,1 @@
+{"bytes":128,"seconds":3,"scalar_mib_s":97.667,"table_mib_s":600.861,"bitsliced_core_mib_s":386.235,"bitsliced_core_bp_mib_s":1088.005,"bitsliced_full_mib_s":90.707,"transpose_mib_s":112.982,"permute_table_mib_s":34.792,"permute_ct_mib_s":4.128,"permute_planes_mib_s":27.878}

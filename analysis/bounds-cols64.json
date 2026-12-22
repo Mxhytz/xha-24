@@ -1,0 +1,92 @@
+[
+  {
+    "cols": 64,
+    "rounds": 1,
+    "status": "OPTIMAL",
+    "active_sboxes": 1,
+    "lower_bound": 1,
+    "optimal": true,
+    "seconds": 0.261,
+    "trail": [
+      [
+        128
+      ],
+      [
+        62,
+        126,
+        190,
+        254
+      ]
+    ]
+  },
+  {
+    "cols": 64,
+    "rounds": 2,
+    "status": "OPTIMAL",
+    "active_sboxes": 5,
+    "lower_bound": 5,
+    "optimal": true,
+    "seconds": 0.508,
+    "trail": [
+      [
+        61,
+        126,
+        191,
+        192
+      ],
+      [
+        253
+      ],
+      [
+        58,
+        122,
+        186,
+        250
+      ]
+    ]
+  },
+  {
+    "cols": 64,
+    "rounds": 3,
+    "status": "OPTIMAL",
+    "active_sboxes": 9,
+    "lower_bound": 9,
+    "optimal": true,
+    "seconds": 0.976,
+    "trail": [
+      [
+        62,
+        127,
+        128,
+        193
+      ],
+      [
+        254
+      ],
+      [
+        59,
+        123,
+        187,
+        251
+      ],
+      [
+        56,
+        57,
+        58,
+        59,
+        120,
+        121,
+        122,
+        123,
+        184,
+        185,
+        186,
+        187,
+        248,
+        249,
+        250,
+        251
+      ]
+    ]
+  }
+]

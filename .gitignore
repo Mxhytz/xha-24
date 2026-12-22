@@ -1,0 +1,16 @@
+node_modules/
+target/
+rust/target/
+__pycache__/
+*.pyc
+*.out
+.DS_Store
+
+# Local editor settings
+.vscode/
+
+# Native C++ build outputs
+analysis/cpls/minisat-build/
+analysis/cpls/*.obj
+analysis/cpls/*.exe
+analysis/cpls/minisat

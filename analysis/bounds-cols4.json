@@ -1,0 +1,257 @@
+[
+  {
+    "cols": 4,
+    "rounds": 1,
+    "status": "OPTIMAL",
+    "active_sboxes": 1,
+    "lower_bound": 1,
+    "optimal": true,
+    "seconds": 0.038,
+    "trail": [
+      [
+        8
+      ],
+      [
+        2,
+        6,
+        10,
+        14
+      ]
+    ]
+  },
+  {
+    "cols": 4,
+    "rounds": 2,
+    "status": "OPTIMAL",
+    "active_sboxes": 5,
+    "lower_bound": 5,
+    "optimal": true,
+    "seconds": 0.037,
+    "trail": [
+      [
+        3,
+        4,
+        9,
+        14
+      ],
+      [
+        15
+      ],
+      [
+        0,
+        4,
+        8,
+        12
+      ]
+    ]
+  },
+  {
+    "cols": 4,
+    "rounds": 3,
+    "status": "OPTIMAL",
+    "active_sboxes": 9,
+    "lower_bound": 9,
+    "optimal": true,
+    "seconds": 0.084,
+    "trail": [
+      [
+        3,
+        4,
+        9,
+        14
+      ],
+      [
+        11
+      ],
+      [
+        1,
+        5,
+        9,
+        13
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    ]
+  },
+  {
+    "cols": 4,
+    "rounds": 4,
+    "status": "OPTIMAL",
+    "active_sboxes": 25,
+    "lower_bound": 25,
+    "optimal": true,
+    "seconds": 114.903,
+    "trail": [
+      [
+        12,
+        15
+      ],
+      [
+        0,
+        1,
+        4,
+        5,
+        8,
+        9,
+        12,
+        13
+      ],
+      [
+        0,
+        1,
+        2,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        15
+      ],
+      [
+        0,
+        5,
+        10
+      ],
+      [
+        0,
+        4,
+        8
+      ]
+    ]
+  },
+  {
+    "cols": 4,
+    "rounds": 5,
+    "status": "OPTIMAL",
+    "active_sboxes": 26,
+    "lower_bound": 26,
+    "optimal": true,
+    "seconds": 246.873,
+    "trail": [
+      [
+        12
+      ],
+      [
+        1,
+        5,
+        9,
+        13
+      ],
+      [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      [
+        0,
+        5,
+        10,
+        15
+      ],
+      [
+        0
+      ],
+      [
+        0,
+        4,
+        8,
+        12
+      ]
+    ]
+  },
+  {
+    "cols": 4,
+    "rounds": 6,
+    "status": "OPTIMAL",
+    "active_sboxes": 30,
+    "lower_bound": 30,
+    "optimal": true,
+    "seconds": 141.961,
+    "trail": [
+      [
+        6,
+        11,
+        12
+      ],
+      [
+        9,
+        13
+      ],
+      [
+        2,
+        3,
+        6,
+        7,
+        10,
+        11,
+        14,
+        15
+      ],
+      [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14
+      ],
+      [
+        5,
+        10,
+        15
+      ],
+      [
+        4,
+        12
+      ],
+      [
+        1,
+        3,
+        5,
+        7,
+        9,
+        11,
+        13,
+        15
+      ]
+    ]
+  }
+]

@@ -1,0 +1,368 @@
+{
+  "generated": "2026-12-14T03:42:15.033Z",
+  "cols": 32,
+  "rounds": 16,
+  "trials": 2,
+  "pilot": false,
+  "scans": {
+    "oneByteControl": {
+      "cols": 32,
+      "maxRounds": 16,
+      "positions": [
+        0
+      ],
+      "texts": 256,
+      "fullTexts": 256,
+      "partial": false,
+      "trials": 2,
+      "rows": [
+        {
+          "rounds": 0,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 1,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 2,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 3,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 4,
+          "balanced": 96,
+          "balancedMax": 96,
+          "bytes": 128
+        },
+        {
+          "rounds": 5,
+          "balanced": 84,
+          "balancedMax": 84,
+          "bytes": 128
+        },
+        {
+          "rounds": 6,
+          "balanced": 72,
+          "balancedMax": 72,
+          "bytes": 128
+        },
+        {
+          "rounds": 7,
+          "balanced": 60,
+          "balancedMax": 60,
+          "bytes": 128
+        },
+        {
+          "rounds": 8,
+          "balanced": 48,
+          "balancedMax": 52,
+          "bytes": 128
+        },
+        {
+          "rounds": 9,
+          "balanced": 36,
+          "balancedMax": 38,
+          "bytes": 128
+        },
+        {
+          "rounds": 10,
+          "balanced": 24,
+          "balancedMax": 24,
+          "bytes": 128
+        },
+        {
+          "rounds": 11,
+          "balanced": 12,
+          "balancedMax": 12,
+          "bytes": 128
+        },
+        {
+          "rounds": 12,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 13,
+          "balanced": 1,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 14,
+          "balanced": 0,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 15,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 16,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        }
+      ]
+    },
+    "twoByteControl": {
+      "cols": 32,
+      "maxRounds": 16,
+      "positions": [
+        0,
+        32
+      ],
+      "texts": 65536,
+      "fullTexts": 65536,
+      "partial": false,
+      "trials": 2,
+      "rows": [
+        {
+          "rounds": 0,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 1,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 2,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 3,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 4,
+          "balanced": 100,
+          "balancedMax": 100,
+          "bytes": 128
+        },
+        {
+          "rounds": 5,
+          "balanced": 88,
+          "balancedMax": 89,
+          "bytes": 128
+        },
+        {
+          "rounds": 6,
+          "balanced": 76,
+          "balancedMax": 76,
+          "bytes": 128
+        },
+        {
+          "rounds": 7,
+          "balanced": 64,
+          "balancedMax": 65,
+          "bytes": 128
+        },
+        {
+          "rounds": 8,
+          "balanced": 52,
+          "balancedMax": 52,
+          "bytes": 128
+        },
+        {
+          "rounds": 9,
+          "balanced": 40,
+          "balancedMax": 40,
+          "bytes": 128
+        },
+        {
+          "rounds": 10,
+          "balanced": 28,
+          "balancedMax": 28,
+          "bytes": 128
+        },
+        {
+          "rounds": 11,
+          "balanced": 16,
+          "balancedMax": 17,
+          "bytes": 128
+        },
+        {
+          "rounds": 12,
+          "balanced": 5,
+          "balancedMax": 5,
+          "bytes": 128
+        },
+        {
+          "rounds": 13,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 14,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 15,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 16,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        }
+      ]
+    },
+    "threeByte": {
+      "cols": 32,
+      "maxRounds": 16,
+      "positions": [
+        0,
+        32,
+        1
+      ],
+      "texts": 16777216,
+      "fullTexts": 16777216,
+      "partial": false,
+      "trials": 2,
+      "rows": [
+        {
+          "rounds": 0,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 1,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 2,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 3,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 4,
+          "balanced": 104,
+          "balancedMax": 104,
+          "bytes": 128
+        },
+        {
+          "rounds": 5,
+          "balanced": 92,
+          "balancedMax": 92,
+          "bytes": 128
+        },
+        {
+          "rounds": 6,
+          "balanced": 80,
+          "balancedMax": 80,
+          "bytes": 128
+        },
+        {
+          "rounds": 7,
+          "balanced": 68,
+          "balancedMax": 68,
+          "bytes": 128
+        },
+        {
+          "rounds": 8,
+          "balanced": 56,
+          "balancedMax": 56,
+          "bytes": 128
+        },
+        {
+          "rounds": 9,
+          "balanced": 44,
+          "balancedMax": 44,
+          "bytes": 128
+        },
+        {
+          "rounds": 10,
+          "balanced": 32,
+          "balancedMax": 32,
+          "bytes": 128
+        },
+        {
+          "rounds": 11,
+          "balanced": 20,
+          "balancedMax": 20,
+          "bytes": 128
+        },
+        {
+          "rounds": 12,
+          "balanced": 9,
+          "balancedMax": 9,
+          "bytes": 128
+        },
+        {
+          "rounds": 13,
+          "balanced": 1,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 14,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 15,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 16,
+          "balanced": 1,
+          "balancedMax": 2,
+          "bytes": 128
+        }
+      ]
+    }
+  },
+  "summary": {
+    "pilot": false,
+    "partial": false,
+    "oneByteBalancedZero": 12,
+    "twoByteBalancedZero": 13,
+    "threeByteBalancedZero": 14,
+    "threeByteExtensionRounds": 1,
+    "profile256Rounds": 24,
+    "profile256MarginAgainstThreeByte": 10,
+    "profile256RatioAgainstThreeByte": 1.7142857142857142
+  }
+}

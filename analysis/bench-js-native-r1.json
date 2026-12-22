@@ -1,0 +1,253 @@
+{
+  "mode": "js+native",
+  "node": "v24.20.0",
+  "platform": "win32",
+  "arch": "x64",
+  "cpu": "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz",
+  "message_kib": 1024,
+  "seconds_per_sample": 0.3,
+  "runs": 3,
+  "protocol": "3 warmups per case, timed samples of seconds_per_sample; median and best reported",
+  "results": [
+    {
+      "profile": "256",
+      "cols": 32,
+      "rounds": 24,
+      "case": "hash",
+      "label": "hash (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 485.887,
+      "best_mibps": 490.936,
+      "samples_mibps": [
+        490.936,
+        485.887,
+        477.856
+      ]
+    },
+    {
+      "profile": "256",
+      "cols": 32,
+      "rounds": 24,
+      "case": "seal",
+      "label": "seal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 420.845,
+      "best_mibps": 424.555,
+      "samples_mibps": [
+        420.845,
+        424.555,
+        416.588
+      ]
+    },
+    {
+      "profile": "256",
+      "cols": 32,
+      "rounds": 24,
+      "case": "open",
+      "label": "open (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 417.632,
+      "best_mibps": 418.81,
+      "samples_mibps": [
+        418.81,
+        417.632,
+        412.107
+      ]
+    },
+    {
+      "profile": "256",
+      "cols": 32,
+      "rounds": 24,
+      "case": "sivSeal",
+      "label": "sivSeal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 216.612,
+      "best_mibps": 221.43,
+      "samples_mibps": [
+        138.296,
+        216.612,
+        221.43
+      ]
+    },
+    {
+      "profile": "512",
+      "cols": 64,
+      "rounds": 48,
+      "case": "hash",
+      "label": "hash (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 216.574,
+      "best_mibps": 217.913,
+      "samples_mibps": [
+        212.599,
+        217.913,
+        216.574
+      ]
+    },
+    {
+      "profile": "512",
+      "cols": 64,
+      "rounds": 48,
+      "case": "seal",
+      "label": "seal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 159.732,
+      "best_mibps": 181.514,
+      "samples_mibps": [
+        159.732,
+        71.943,
+        181.514
+      ]
+    },
+    {
+      "profile": "512",
+      "cols": 64,
+      "rounds": 48,
+      "case": "open",
+      "label": "open (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 198.246,
+      "best_mibps": 199.538,
+      "samples_mibps": [
+        197.214,
+        199.538,
+        198.246
+      ]
+    },
+    {
+      "profile": "512",
+      "cols": 64,
+      "rounds": 48,
+      "case": "sivSeal",
+      "label": "sivSeal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 103.235,
+      "best_mibps": 105.624,
+      "samples_mibps": [
+        102.791,
+        105.624,
+        103.235
+      ]
+    },
+    {
+      "profile": "1024",
+      "cols": 128,
+      "rounds": 96,
+      "case": "hash",
+      "label": "hash (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 59.947,
+      "best_mibps": 72.86,
+      "samples_mibps": [
+        72.86,
+        59.947,
+        55.171
+      ]
+    },
+    {
+      "profile": "1024",
+      "cols": 128,
+      "rounds": 96,
+      "case": "seal",
+      "label": "seal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 52.336,
+      "best_mibps": 55.374,
+      "samples_mibps": [
+        34.514,
+        52.336,
+        55.374
+      ]
+    },
+    {
+      "profile": "1024",
+      "cols": 128,
+      "rounds": 96,
+      "case": "open",
+      "label": "open (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 51.134,
+      "best_mibps": 58.114,
+      "samples_mibps": [
+        58.114,
+        38.735,
+        51.134
+      ]
+    },
+    {
+      "profile": "1024",
+      "cols": 128,
+      "rounds": 96,
+      "case": "sivSeal",
+      "label": "sivSeal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 26.108,
+      "best_mibps": 27.171,
+      "samples_mibps": [
+        27.171,
+        23.056,
+        26.108
+      ]
+    },
+    {
+      "profile": "256h",
+      "cols": 32,
+      "rounds": 48,
+      "case": "hash",
+      "label": "hash (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 179.237,
+      "best_mibps": 218.719,
+      "samples_mibps": [
+        218.719,
+        172.849,
+        179.237
+      ]
+    },
+    {
+      "profile": "256h",
+      "cols": 32,
+      "rounds": 48,
+      "case": "seal",
+      "label": "seal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 174.231,
+      "best_mibps": 192.185,
+      "samples_mibps": [
+        157.523,
+        174.231,
+        192.185
+      ]
+    },
+    {
+      "profile": "256h",
+      "cols": 32,
+      "rounds": 48,
+      "case": "open",
+      "label": "open (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 185.962,
+      "best_mibps": 196.6,
+      "samples_mibps": [
+        196.6,
+        130.921,
+        185.962
+      ]
+    },
+    {
+      "profile": "256h",
+      "cols": 32,
+      "rounds": 48,
+      "case": "sivSeal",
+      "label": "sivSeal (1 MiB)",
+      "message_bytes": 1048576,
+      "median_mibps": 73.463,
+      "best_mibps": 105.865,
+      "samples_mibps": [
+        105.865,
+        73.463,
+        48.105
+      ]
+    }
+  ]
+}

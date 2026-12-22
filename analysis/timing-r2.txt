@@ -1,0 +1,19 @@
+
+> xha-24@0.2.0 timing
+> cargo run --release --manifest-path rust/Cargo.toml --bin xha24-timing -- --samples 20000
+
+XHA-24 timing harness (dudect-style Welch t-test)
+samples=20000 warmup=2000 batch=1 seed=0x9e3779b97f4a7c15 trim=1% os=windows arch=x86_64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+
+workload                    n0      n1     mean0_ns     mean1_ns      diff         t  verdict
+control-constant         10017    9983      59245.6      59353.7     0.18%     -0.62  no evidence
+control-leaky            10009    9991      59617.4     120090.8   101.44%   -229.53  LEAK
+permute-table             9925   10075       2508.6       2530.5     0.87%     -2.72  no evidence
+permute-keyed            10069    9931       3482.0       3475.3    -0.19%      0.46  no evidence
+ct-eq                     9821   10179       3658.0       3704.0     1.26%     -3.42  no evidence
+
+|t| >= 10: timing depends on the class; 4.5 <= |t| < 10: suspicious;
+|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.
+A null result is not a proof of constant-time execution. The table
+workload is not a cache-eviction or Flush+Reload test.

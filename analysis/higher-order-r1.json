@@ -1,0 +1,656 @@
+{
+  "generated": "2026-12-11T06:26:55.770Z",
+  "cols": 32,
+  "rounds": 24,
+  "trials": 2,
+  "scans": {
+    "oneByteControl": {
+      "cols": 32,
+      "maxRounds": 24,
+      "positions": [
+        0
+      ],
+      "texts": 256,
+      "trials": 2,
+      "rows": [
+        {
+          "rounds": 0,
+          "allValues": 1,
+          "allValuesMax": 1,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 1,
+          "allValues": 4,
+          "allValuesMax": 4,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 2,
+          "allValues": 16,
+          "allValuesMax": 16,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 3,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 4,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 96,
+          "balancedMax": 96,
+          "bytes": 128
+        },
+        {
+          "rounds": 5,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 84,
+          "balancedMax": 84,
+          "bytes": 128
+        },
+        {
+          "rounds": 6,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 72,
+          "balancedMax": 72,
+          "bytes": 128
+        },
+        {
+          "rounds": 7,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 60,
+          "balancedMax": 60,
+          "bytes": 128
+        },
+        {
+          "rounds": 8,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 48,
+          "balancedMax": 52,
+          "bytes": 128
+        },
+        {
+          "rounds": 9,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 36,
+          "balancedMax": 38,
+          "bytes": 128
+        },
+        {
+          "rounds": 10,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 24,
+          "balancedMax": 24,
+          "bytes": 128
+        },
+        {
+          "rounds": 11,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 12,
+          "balancedMax": 12,
+          "bytes": 128
+        },
+        {
+          "rounds": 12,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 13,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 1,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 14,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 15,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 16,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 17,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 18,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 19,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 20,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 21,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 22,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 23,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 24,
+          "allValues": 0,
+          "allValuesMax": 0,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        }
+      ]
+    },
+    "sameColumn": {
+      "cols": 32,
+      "maxRounds": 24,
+      "positions": [
+        0,
+        32
+      ],
+      "texts": 65536,
+      "trials": 2,
+      "rows": [
+        {
+          "rounds": 0,
+          "allValues": 2,
+          "allValuesMax": 2,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 1,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 2,
+          "allValues": 20,
+          "allValuesMax": 20,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 3,
+          "allValues": 32,
+          "allValuesMax": 32,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 4,
+          "allValues": 44,
+          "allValuesMax": 44,
+          "balanced": 100,
+          "balancedMax": 100,
+          "bytes": 128
+        },
+        {
+          "rounds": 5,
+          "allValues": 56,
+          "allValuesMax": 56,
+          "balanced": 88,
+          "balancedMax": 89,
+          "bytes": 128
+        },
+        {
+          "rounds": 6,
+          "allValues": 68,
+          "allValuesMax": 68,
+          "balanced": 76,
+          "balancedMax": 76,
+          "bytes": 128
+        },
+        {
+          "rounds": 7,
+          "allValues": 80,
+          "allValuesMax": 80,
+          "balanced": 64,
+          "balancedMax": 65,
+          "bytes": 128
+        },
+        {
+          "rounds": 8,
+          "allValues": 92,
+          "allValuesMax": 92,
+          "balanced": 52,
+          "balancedMax": 52,
+          "bytes": 128
+        },
+        {
+          "rounds": 9,
+          "allValues": 104,
+          "allValuesMax": 104,
+          "balanced": 40,
+          "balancedMax": 40,
+          "bytes": 128
+        },
+        {
+          "rounds": 10,
+          "allValues": 116,
+          "allValuesMax": 116,
+          "balanced": 28,
+          "balancedMax": 28,
+          "bytes": 128
+        },
+        {
+          "rounds": 11,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 16,
+          "balancedMax": 17,
+          "bytes": 128
+        },
+        {
+          "rounds": 12,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 5,
+          "balancedMax": 5,
+          "bytes": 128
+        },
+        {
+          "rounds": 13,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 14,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 15,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 16,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 17,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 18,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 19,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 20,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 21,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 2,
+          "balancedMax": 3,
+          "bytes": 128
+        },
+        {
+          "rounds": 22,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 23,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 24,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 2,
+          "bytes": 128
+        }
+      ]
+    },
+    "differentColumns": {
+      "cols": 32,
+      "maxRounds": 24,
+      "positions": [
+        0,
+        1
+      ],
+      "texts": 65536,
+      "trials": 2,
+      "rows": [
+        {
+          "rounds": 0,
+          "allValues": 2,
+          "allValuesMax": 2,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 1,
+          "allValues": 8,
+          "allValuesMax": 8,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 2,
+          "allValues": 20,
+          "allValuesMax": 20,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 3,
+          "allValues": 32,
+          "allValuesMax": 32,
+          "balanced": 128,
+          "balancedMax": 128,
+          "bytes": 128
+        },
+        {
+          "rounds": 4,
+          "allValues": 44,
+          "allValuesMax": 44,
+          "balanced": 100,
+          "balancedMax": 100,
+          "bytes": 128
+        },
+        {
+          "rounds": 5,
+          "allValues": 56,
+          "allValuesMax": 56,
+          "balanced": 88,
+          "balancedMax": 88,
+          "bytes": 128
+        },
+        {
+          "rounds": 6,
+          "allValues": 68,
+          "allValuesMax": 68,
+          "balanced": 76,
+          "balancedMax": 76,
+          "bytes": 128
+        },
+        {
+          "rounds": 7,
+          "allValues": 80,
+          "allValuesMax": 80,
+          "balanced": 64,
+          "balancedMax": 64,
+          "bytes": 128
+        },
+        {
+          "rounds": 8,
+          "allValues": 92,
+          "allValuesMax": 92,
+          "balanced": 52,
+          "balancedMax": 54,
+          "bytes": 128
+        },
+        {
+          "rounds": 9,
+          "allValues": 104,
+          "allValuesMax": 104,
+          "balanced": 40,
+          "balancedMax": 40,
+          "bytes": 128
+        },
+        {
+          "rounds": 10,
+          "allValues": 116,
+          "allValuesMax": 116,
+          "balanced": 28,
+          "balancedMax": 29,
+          "bytes": 128
+        },
+        {
+          "rounds": 11,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 16,
+          "balancedMax": 16,
+          "bytes": 128
+        },
+        {
+          "rounds": 12,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 4,
+          "balancedMax": 6,
+          "bytes": 128
+        },
+        {
+          "rounds": 13,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 14,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 2,
+          "bytes": 128
+        },
+        {
+          "rounds": 15,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 16,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 17,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 1,
+          "balancedMax": 1,
+          "bytes": 128
+        },
+        {
+          "rounds": 18,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 19,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 20,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 21,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 22,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 23,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        },
+        {
+          "rounds": 24,
+          "allValues": 128,
+          "allValuesMax": 128,
+          "balanced": 0,
+          "balancedMax": 0,
+          "bytes": 128
+        }
+      ]
+    }
+  },
+  "summary": {
+    "oneByteAllValuesZero": 12,
+    "oneByteBalancedZero": 12,
+    "sameColumnBalancedZero": 13,
+    "differentColumnsBalancedZero": 13,
+    "twoByteExtensionRounds": 1,
+    "profile256Rounds": 24,
+    "profile256MarginAgainstTwoByte": 11,
+    "profile256RatioAgainstTwoByte": 1.8461538461538463,
+    "profile256hRounds": 48,
+    "profile256hMarginAgainstTwoByte": 35,
+    "profile256hRatioAgainstTwoByte": 3.6923076923076925
+  }
+}

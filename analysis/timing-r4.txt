@@ -1,0 +1,25 @@
+XHA-24 timing harness (dudect-style Welch t-test)
+samples=20000 warmup=2000 batch=1 seed=0x9e3779b97f4a7c15 trim=1% os=windows arch=x86_64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+label=all-width-r4
+
+workload                    n0      n1     mean0_ns     mean1_ns      diff         t  verdict
+control-constant         10017    9983      59934.8      59932.5    -0.00%      0.01  no evidence
+control-leaky            10009    9991      58925.1     119321.8   102.50%   -246.38  LEAK
+permute-table             9925   10075       2840.2       2859.1     0.67%     -1.34  no evidence
+permute-keyed            10069    9931        169.8        169.2    -0.38%      0.92  no evidence
+permute-keyed-512         9842   10158        687.0        686.6    -0.06%      0.17  no evidence
+permute-keyed-1024       10006    9994       3626.6       3669.9     1.19%     -2.51  no evidence
+permute-keyed-256h       10025    9975        342.4        339.2    -0.92%      2.27  no evidence
+permute-plane            10001    9999       3372.8       3358.5    -0.42%      0.85  no evidence
+permute-plane-512         9975   10025       9186.1       9225.7     0.43%     -1.02  no evidence
+permute-plane-1024        9878   10122      34666.3      34489.6    -0.51%      1.23  no evidence
+permute-plane-256h       10030    9970       7057.1       7033.0    -0.34%      0.74  no evidence
+ct-eq                     9966   10034       3890.2       3912.0     0.56%     -1.35  no evidence
+
+|t| >= 10: timing depends on the class; 4.5 <= |t| < 10: suspicious;
+|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.
+Base names use cols 32 and 24 rounds; -512 is cols 64/48 rounds,
+-1024 is cols 128/96 rounds, and -256h is cols 32/48 rounds.
+A null result is not a proof of constant-time execution. The table
+workload is not a cache-eviction or Flush+Reload test.

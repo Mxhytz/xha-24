@@ -1,0 +1,75 @@
+{
+  "label": "aesni-path",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "os": "windows",
+  "arch": "x86_64",
+  "cols": 32,
+  "rounds": 24,
+  "samples": 20000,
+  "warmup": 2000,
+  "batch": 1,
+  "seed": "0x9e3779b97f4a7c15",
+  "trim_fraction": 0.01,
+  "results": [
+    {
+      "name": "control-constant",
+      "n0": 10017,
+      "n1": 9983,
+      "mean0_ns": 58617.948,
+      "mean1_ns": 58600.439,
+      "sd0_ns": 10647.813,
+      "sd1_ns": 10555.468,
+      "diff_pct": -0.029870,
+      "t": 0.115613,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "control-leaky",
+      "n0": 10009,
+      "n1": 9991,
+      "mean0_ns": 58268.019,
+      "mean1_ns": 117608.486,
+      "sd0_ns": 9983.897,
+      "sd1_ns": 18932.095,
+      "diff_pct": 101.840542,
+      "t": -274.412971,
+      "verdict": "LEAK"
+    },
+    {
+      "name": "permute-table",
+      "n0": 9925,
+      "n1": 10075,
+      "mean0_ns": 2289.051,
+      "mean1_ns": 2309.529,
+      "sd0_ns": 259.015,
+      "sd1_ns": 482.941,
+      "diff_pct": 0.894607,
+      "t": -3.707038,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "permute-keyed",
+      "n0": 10069,
+      "n1": 9931,
+      "mean0_ns": 150.826,
+      "mean1_ns": 150.745,
+      "sd0_ns": 49.996,
+      "sd1_ns": 49.997,
+      "diff_pct": -0.053658,
+      "t": 0.113313,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "ct-eq",
+      "n0": 9821,
+      "n1": 10179,
+      "mean0_ns": 3550.691,
+      "mean1_ns": 3537.807,
+      "sd0_ns": 1143.831,
+      "sd1_ns": 1080.129,
+      "diff_pct": -0.362858,
+      "t": 0.810217,
+      "verdict": "no evidence"
+    }
+  ]
+}

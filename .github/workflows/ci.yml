@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    name: JavaScript reference implementation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test
+        run: npm test
+      - name: Evidence audit
+        run: npm run evidence
+      - name: Research prototype tests
+        run: npm run research
+      - name: Repository hygiene
+        run: npm run check
+      - name: Packaged artifact links
+        run: npm run pack:check
+      - name: Mutation smoke
+        run: npm run mutation:smoke
+
+  python:
+    name: Python reference and bounds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Third implementation against the frozen vectors
+        run: python analysis/test_python_reference.py
+      - name: Bounds and partition logic
+        run: python analysis/test_run_bounds.py
+
+  cpp:
+    name: C++ active-S-box build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MiniSat
+        run: sudo apt-get update && sudo apt-get install -y minisat
+      - name: Configure
+        run: cmake -S analysis/cpls -B build/cpls
+      - name: Build
+        run: cmake --build build/cpls --parallel
+      - name: Smoke test
+        run: ./build/cpls/milp_active_sboxes --cols 4 --rounds 1 --target 1 --time-limit 20 --minisat "$(command -v minisat)" --compact
+
+  windows:
+    name: Windows smoke test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Test
+        run: npm test
+      - name: Repository hygiene
+        run: npm run check
+      - name: Packaged artifact links
+        run: npm run pack:check
+
+  rust:
+    name: Rust cross-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Unit tests
+        run: cargo test --release --manifest-path rust/Cargo.toml --lib
+      - name: Known-answer vectors
+        run: npm run rust:kat
+      - name: Randomised JS versus Rust differential
+        run: npm run diff

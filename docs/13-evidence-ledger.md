@@ -1,0 +1,178 @@
+# Evidence ledger
+
+Status: **experimental, unreviewed, do not protect real data with this.**
+
+This document separates what the repository has actually established from what
+it has only argued or measured. It records the evidence that can be checked, the
+scope of each item, and the gaps that remain open.
+
+## 1. Labels
+
+- **Proven.** A mathematical argument with its assumptions stated, or a finite
+  exhaustive check whose scope is named. "Proven" never means the primitive is
+  secure; it means the stated statement is established.
+- **Measured.** A recorded run, reproducible with a named command and artifact.
+  A measurement is not a proof and can miss an attack class.
+- **Argued.** A reduction sketch conditional on an assumption such as an ideal
+  permutation. The assumption is not discharged.
+- **Open.** No evidence, or only a failed search.
+
+## 2. Ledger
+
+| # | Claim | Status | Evidence | Scope and limitation |
+|---|---|---|---|---|
+| 1 | The round function is invertible and the permutation is a bijection | Proven, tested | Each layer is invertible; inverse round-trip on random states; KAT vectors | Bijection is not a security property |
+| 2 | The independent analysis implementation agrees with `src/` and the frozen vectors | Measured | `node analysis/cryptanalysis.js`, self-check section; `npm test` | Agreement checks implementation, not design |
+| 2b | A third implementation written from the specification agrees with every frozen vector | Tested | `analysis/python_reference.py`, `analysis/test_python_reference.py`, `npm run python:test`; 72 checks | Cross-check only. The same project wrote the specification, both implementations and the vectors, so this is not independent assurance |
+| 3 | Every state byte receives constant material and the schedule has full GF(2) rank | Measured | `analysis/cryptanalysis-r1.json`, `constants`; 24/24, 48/48 and 96/96 at the three widths; 48/48 for the 48-round profile | Hygiene, not a proof against differential or linear attacks |
+| 4 | No tested symmetry survives the constants | Measured | 18 transforms at 1, 2, 4 and profile rounds; 0 hits with constants, 6 column rotations without them as the positive control | Only the tested transforms and widths |
+| 5 | No tested p-periodic subspace is invariant with the constants | Measured | `p = 4, 8, 16, 32`; rounds 1 to 4; all widths | Only the tested subspaces and short round counts |
+| 6 | The 256-text one-byte integral follows a frontier model and dies at 12, 22.67 and 44 rounds | Measured | `integral` in `analysis/cryptanalysis-r1.json`; all-values zero at 12, 23 and 44; balanced counts fit within 0, 1 and 3 bytes | Empirical model, not a theorem. The balanced counter flickers after death. Bit-based division property is open |
+| 6b | A two-byte `2^16` integral at `cols = 32` keeps 4 or 5 balanced bytes at round 12 and dies at round 13 | Measured | `analysis/higher-order-r1.json`; two position pairs, two trials; the one-byte control dies at round 12 | One width, two position pairs, two trials. Not a division-property proof. The bounded three-byte case is row 6c; other triples and wider widths are open |
+| 6c | A bounded three-byte `2^24` integral at `cols = 32` dies at round 14, one round beyond the two-byte scan | Measured | `analysis/higher-order-3byte-r1.json`; one position triple, two trials, 16-round window, balance-only; controls die at 12 and 13 | One width, one triple, two trials. Not a division-property proof. The all-values counter was not recorded, and other triples and wider widths are open. `/256` margin is 10 rounds (1.71x), not 11 (1.85x) |
+| 7 | The exact active-S-box minima are `f(5)=34`, `f(6)=45`, `f(7)=52`, `f(12)=90`, `f(24)=180` at `cols = 32` | Proven within the MILP relaxation | MILP lower bounds plus independently verified witnesses; `analysis/witness-cols32-r12.json`, `r24.json`; `tests/witness.test.js` | A witness certifies a support pattern, not a realisable differential; clustering is open |
+| 8 | The width-independent floors are 150, 300 and 600 active S-boxes at 24, 48 and 96 rounds | Proven within the MILP relaxation | Column reduction mod 4 plus the exact 4-round value | Characteristic weight only, not differential probability |
+| 9 | Concrete single-byte differentials never fall below the MILP model | Measured | `differential` in the recorded artifact; all `4*cols*255` pairs at `cols = 32` | A consistency check, not a proof of the bound |
+| 10 | No fixed-delta rotational-XOR characteristic was found in the tested set | Measured | `rotationalXor`; 0/66 at 32/64/128 columns and at 48 rounds at 32; control 4/66 with constants removed | Exact constancy only, 8 samples, 7 bit rotations, 4 column rotations, 6 deltas. Probabilistic RX and related-key RX are open |
+| 11 | A 10-bit input restriction reaches algebraic degree 10 by round 4, 5 and 9 at 32, 64 and 128 columns | Measured | `algebraicDegree`; 16 sampled output bits; first six rounds and final min/max recorded | Lower bound on sampled bits, not the full permutation. Larger subspaces and all output bits are open |
+| 12 | A cluster would need 2^824 same-support trails to reach 2^-256, or 2^568 to reach 2^-512, from the 180-active witness | Arithmetic | `clustering`; 180 x 6 = 1080 trail bits | Existence is unproven; trails with other supports are not counted |
+| 12b | An even-split single-trail boomerang would need 2^824 same-support quartets at `/256`, 2^1904 at `/256-H`, 2^1544 at `/512` and 2^3344 at `/1024` to reach 2^-256 | Arithmetic | `docs/06-cryptanalysis.md` §7e; exact 12- and 24-round minima plus the width-independent floors | Even split only; clusters in either half, asymmetric splits and the switch are not covered |
+| 13 | IND-CCA and INT-CTXT for the duplex | Argued | Reduction sketch in `docs/07-mode-security.md` | Conditional on an ideal permutation; no concrete bound |
+| 14 | MRAE for SIV, and CMT-1/CMT-4 for the commitment field | Argued | Reduction sketches in `docs/07-mode-security.md` | Conditional; multi-user and nonce-misuse cases are not closed |
+| 14b | A Merkle-Damgard length-extension positive control succeeds, while a digest-only sponge resumption check fails | Tested | `tests/mode-attacks.test.js`; a SHA-256-compression toy and a guessed-capacity sponge attempt | The toy proves the attack mechanics; the sponge check is a negative control, not a proof that no extension attack exists |
+| 15 | Keyed modes default to a table-free permutation and agree byte-for-byte with the table path | Measured | JavaScript and Rust tests; 32, 64 and 128 columns; Rust and the optional JS addon dispatch to AES-NI at every width when the CPU supports it; without AES-NI Rust keyed modes use the plane-resident bitsliced path at every supported width and the optional WebAssembly tier uses that plane path, vectorised with SIMD128, for whole-message operations (with pure JS table-free fallback) | No cache measurement; the fixed-versus-random timing result is row 15b. Not a constant-time proof; scalar table-free remains only for unsupported widths |
+| 15b | A fixed-versus-random timing test finds no class-dependent timing in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or the `/256` JavaScript API workloads on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.json`, `analysis/timing-r4.txt` (all-width Rust), `analysis/timing-js-native-r1.*`, `analysis/timing-js-wasm-r1.*`, `analysis/timing-js-pure-r1.*` (JavaScript tiers), historical `analysis/timing-r3.*` (AES-NI `/256`) and `analysis/timing-r2.*` (plane `/256`); `npm run timing:smoke`, `npm run timing:js:smoke` | One CPU and compiler, one input model, 20,000 samples; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API timed only at `/256` for `permuteCT`, `seal` and `ctEqual`; wider whole-message and error paths untimed. r4 positive control `abs(t) = 246.38` and `334.54`, largest real `abs(t) = 2.66`; JavaScript positive controls 127.07 to 411.90, largest real `abs(t) = 2.47`; the table path's null result is not a safety argument; no cache test; WebAssembly engine/JIT timing is included but not a constant-time guarantee; AES-NI is assumed data-independent |
+| 15c | The optional N-API addon matches pure-JS outputs for every profile and operation, writes into an exact-size owned buffer, rejects tampered tags, and wipes that buffer on failed opens, length panics or typed-array creation errors | Tested | `tests/native.test.js`, `npm test`, `npm run native:build`, `cargo test --manifest-path native/Cargo.toml --release` (`OutputGuard` tests); `native/src/lib.rs` | Requires a built addon for the parity runs; one platform/ABI; pure JavaScript remains the reference; speed parity is not security evidence; zeroization is best-effort source-level cleanup, not exhaustive erasure (row 15e) |
+| 15d | The optional WebAssembly tier loads through its env flags and exclusive path override, matches pure-JS outputs for every profile and operation, returns fresh exact-size owned buffers, rejects tampered tags, zeroes allocations, wipes deallocated memory and failed-open output, and its JS adapter wipes used scratch | Tested | `tests/wasm.test.js`, `npm test`, `npm run wasm:build`; `wasm/xha24_wasm.wasm` is a 104,531-byte module with no imports, exports the linear-memory ABI (15 exports), and requires SIMD128; `.cargo/config.toml` enables `+simd128` | Requires a built module and a SIMD128-capable engine for parity (otherwise falls back to pure JS); no AES-NI path; engine/JIT timing is included only in the `/256` public-API screen in row 15b and is not a constant-time guarantee; speed parity is not security evidence; wipes are best-effort and do not cover compiler/register/allocator/engine copies or caller-owned inputs (row 15e, [`17-side-channel.md`](17-side-channel.md) section 9) |
+| 15e | Built-in paths perform best-effort source-level zeroization and scratch cleanup: Rust volatile wipes and drop impls, built-in sink wipe-on-failure, native `OutputGuard`, zeroed wasm alloc and dealloc wipe, whole-output wipe on failed wasm calls, adapter `finally` scratch wipes, and pure-JS scratch/temp/failed-plaintext wipes | Tested | `tests/wipe.test.js`, `tests/wasm.test.js`, Rust unit tests (`wipe`, sink, `failed_open_wipes_written_output`), native `OutputGuard` tests; [`17-side-channel.md`](17-side-channel.md) section 9 | Best-effort, not an exhaustive-erasure guarantee: Rust compiler temporaries, registers, allocator metadata/copies, JavaScript/WebAssembly engine internals, successful outputs and caller-owned inputs are outside it; custom `ByteSink` implementations inherit a no-op `wipe_written` and must discard or wipe unauthenticated output themselves; tests observe explicit wipe call sites, not all copies; no formal memory-hardening tool is present; not constant-time evidence |
+| 16 | Key generation, separation and rotation guidance | Guidance | `docs/11-key-and-nonce-management.md` | Not enforced by the API |
+| 17 | Independent external review | Open | None | The largest gap |
+| 18 | Frozen normative specification | Candidate only | `docs/03-spec-draft.md` is non-normative; [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) pins a hash manifest | The candidate is not normative and has not been independently reviewed; any frozen-item change needs a new candidate |
+| 19 | Standardisation and deployment history | Open | None | No field history |
+| 20 | Throughput against AES-GCM, SHA-2, SHA-3 and BLAKE3 | Measured | `docs/09-comparison.md`, `analysis/bench-rust-r4.json`, `analysis/bench-js-native-r1.json`, `analysis/bench-js-wasm-r4.json`, `analysis/bench-js-pure-r1.json` (earlier wasm runs `analysis/bench-js-wasm-r3.json`, `analysis/bench-js-wasm-r2.json` and pre-SIMD128 baseline `analysis/bench-js-wasm-r1.json`) | With the optional JS addon or Rust, `/256` hash and seal are 1.5x to 1.7x slower than AES-256-GCM and the wider profiles 3x to 13x slower on this machine because all use AES-NI, which is not a design win. The portable WebAssembly tier records 51.79/30.71/15.69/27.26 MiB/s hash and 46.92/29.20/15.10/25.95 MiB/s seal for `/256`/`/512`/`/1024`/`/256-H` (medians, 64 KiB), about 1.2x to 1.7x its SIMD128 r2 run, 2.6x to 4.1x its pre-SIMD128 baseline, 5x to 14x pure JS and 3.4x to 9.4x slower than the addon; pure JS is 68x to 550x slower. Remeasured 2026-12-18 after all-width AES-NI, the optional addon and the WebAssembly tier; wasm tier optimised with SIMD128, a fused ShiftRows unroll and row/row-pair layouts for the wide profiles 2026-12-20 |
+| 21 | The recorded bounds, witnesses, partition floors and frozen vectors are internally consistent | Tested | `analysis/verify_evidence.js`, `npm run evidence`, `tests/evidence.test.js` | Internal consistency only; it does not verify the solver's lower-bound proofs or the security of the design |
+| 22 | Every relative Markdown link in the packed artifact resolves | Tested | `scripts/check-pack.js`, `npm run pack:check`; `npm pack --dry-run` | Link integrity only; it does not check prose or unpublished repository material |
+
+## 3. Open gaps
+
+The following facts keep the design experimental:
+
+1. There is no external cryptanalysis and no independent review.
+2. The specification is a draft. A non-normative candidate with a hash
+   manifest exists ([`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md)),
+   but it is not a standard and has not been independently reviewed.
+3. There is no verified constant-time implementation. Fixed-versus-random
+   timing measurements of the Rust keyed and plane paths and the `/256`
+   JavaScript tiers exist ([`17-side-channel.md`](17-side-channel.md)), but
+   they cover one machine and one input model, the JavaScript API measurements
+   are `/256` only, they are not a proof, and there is no cache-timing test.
+4. There is no deployment history, no failure history and no standardisation.
+5. The permutation is a conjecture, not a proven object.
+6. The mode arguments are sketches, not machine-checked proofs.
+7. Differential clustering, boomerang attacks and bit-based integral analysis
+   are not closed.
+8. Zeroization is best-effort source-level cleanup (row 15e): there is no
+   verified exhaustive-erasure policy or independent memory-hardening tool for
+   compiler temporaries, registers, allocator copies or JavaScript/WebAssembly
+   engine internals.
+
+A larger state, more rounds, a table-free path and a longer test suite do not
+remove any of those facts. They make specific claims checkable. They do not make
+the construction independently trusted.
+
+## 4. Recent changes
+
+- The round constants cover the full state and have full GF(2) rank at every
+  profiled width. This is design hygiene, not a proven attack fix.
+- Keyed modes default to the table-free permutation. Rust and the optional
+  N-API addon dispatch to AES-NI at every width on supporting CPUs; without
+  AES-NI, Rust keyed modes use the plane-resident bitsliced path at every
+  supported width. The optional WebAssembly tier has no AES-NI path and uses
+  that SIMD128-vectorised plane path for whole-message operations. Built-in
+  paths perform best-effort zeroization and scratch cleanup (row 15e).
+- The exact trail bounds `f(5)=34`, `f(6)=45`, `f(7)=52`, `f(12)=90` and
+  `f(24)=180` are closed by MILP lower bounds and verified witnesses.
+- Rotational-XOR, algebraic-degree and clustering-budget scans were added, as
+  were two-byte and bounded three-byte higher-order integrals. The three-byte
+  scan at `cols = 32` moves the frontier to 14 rounds; `/256` keeps 10 rounds
+  (1.71x) and `/256-H` keeps 34 (3.43x). The round-count decision is in
+  [`14-round-count-decision.md`](14-round-count-decision.md).
+- An even-split boomerang budget was added. Asymmetric splits and clusters
+  remain open.
+- A native MiniSat backend was added for rounds greater than 7. A timeout is
+  `UNKNOWN`, never UNSAT, and `run_bounds.py` falls back to CP-SAT and merges
+  certified bounds.
+- Fixed-versus-random timing harnesses cover every supported Rust keyed and
+  plane path at 20,000 samples (`analysis/timing-r4.*`) and the `/256`
+  JavaScript public API on the native, WebAssembly and pure tiers
+  (`analysis/timing-js-*-r1.*`). Positive controls are detected and no
+  class-dependent timing was found; these are one-machine screens, not
+  constant-time proofs. See [`17-side-channel.md`](17-side-channel.md).
+- Best-effort zeroization and scratch cleanup were added across Rust, the
+  native addon, the WebAssembly ABI/adapter and pure JavaScript, with unit and
+  integration tests. The wipes are source-level cleanup, not exhaustive
+  erasure.
+- A non-normative specification freeze candidate was recorded in
+  [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md). It pins the v0.2
+  specification and both vector files by SHA-256 and states what is not frozen.
+- Earlier accelerator work (the plane-resident permutation, AES-NI at `/256`
+  and then all widths, the N-API addon and the WebAssembly tier) is recorded in
+  [`05-implementation-notes.md`](05-implementation-notes.md) and
+  [`09-comparison.md`](09-comparison.md). It changed no output bytes, KAT,
+  differential record, profile or round count.
+
+## 5. Non-claims
+
+- No claim above AES-256, SHA-2, SHA-3 or BLAKE3 in assurance.
+- No claim of production readiness.
+- No claim that the table-free path is constant-time.
+- No claim that the permutation is secure.
+- No claim that the internal evidence audit in
+  [`15-assurance-case.md`](15-assurance-case.md) is independent assurance. It
+  checks consistency; it does not add reviewers.
+
+## 6. What would improve the evidence
+
+The sequence is the same as in `docs/12-security-comparison.md` section 7:
+
+1. Freeze a normative specification and publish immutable vectors. A
+   non-normative hash-pinned candidate exists in
+   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md); the normative
+   freeze remains open.
+2. Obtain independent cryptanalysis of the permutation and the modes.
+3. Close boomerang, clustering and bit-based integral analysis, extend the
+   higher-order integral scan to three bytes and the wider widths, cover
+   asymmetric boomerang splits, and extend the rotational-XOR and
+   algebraic-degree scans.
+4. Measure the implementation with dudect or an equivalent tool on more
+   platforms and engines, and add public API timing for the wider profiles,
+   `open`, SIV, commit, SC and error paths, plus a masked implementation and
+   cache tests. Fixed-versus-random measurements now cover the Rust keyed and
+   plane paths at 32, 64 and 128 columns and the `/256` JavaScript tiers in
+   [`17-side-channel.md`](17-side-channel.md); cache, power, other engines and
+   masked coverage remain open.
+5. Add multi-user and nonce-misuse arguments for the modes.
+6. Publish the results, including negative ones, and wait for others to attack
+   them.
+7. Accumulate time without a break.
+
+Until then, the description is experimental research with reproducible
+evidence, not a production cipher.
+
+## 7. Reproducing
+
+    npm test                              # unit, KAT, mode and witness tests
+    npm run evidence                      # bounds, witness, partition and KAT audit
+    npm run check                         # repository consistency checks
+    npm run cryptanalysis                 # full scan, writes analysis/cryptanalysis-r1.json
+    npm run cryptanalysis:higher-order    # two-byte integral, writes analysis/higher-order-r1.json
+    npm run cryptanalysis:3byte           # bounded three-byte integral, about 18 minutes
+    npm run bounds:test                   # MILP harness tests
+    npm run verify-trail                  # independent witness check
+    npm run rust:test                     # Rust unit tests
+    npm run rust:kat                      # Rust against the JavaScript vectors
+    npm run diff                          # randomised JavaScript/Rust differential check
+
+The recorded artifact for the current round is
+`analysis/cryptanalysis-r1.json`; the analysis document is
+`docs/06-cryptanalysis.md`.

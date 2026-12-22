@@ -1,0 +1,137 @@
+{
+  "cols": 32,
+  "rounds": 12,
+  "status": "WITNESS",
+  "active_sboxes": 90,
+  "certified_lower_bound": 90,
+  "exact": true,
+  "optimal": false,
+  "source": "unconstrained minimisation, 180 s, 4 workers",
+  "note": "f(12) = 90 exactly: the window/partition lemma gives f(12) >= 2*f(6) = 90 with certified f(6) = 45, and this trail attains 90. Verified by analysis/verify_trail.js. The lower bound 90 is the same value recorded for round 12 in bounds-cols32.json.",
+  "trail": [
+    [
+      30,
+      63,
+      64,
+      65,
+      66,
+      98,
+      99
+    ],
+    [
+      30,
+      31,
+      32,
+      62,
+      63,
+      64,
+      95,
+      96
+    ],
+    [
+      29,
+      30,
+      61,
+      63,
+      94,
+      95,
+      127
+    ],
+    [
+      28,
+      29,
+      60,
+      61,
+      62,
+      93,
+      94,
+      126
+    ],
+    [
+      27,
+      28,
+      59,
+      61,
+      92,
+      93,
+      125
+    ],
+    [
+      26,
+      27,
+      58,
+      59,
+      60,
+      91,
+      92,
+      124
+    ],
+    [
+      25,
+      26,
+      57,
+      59,
+      90,
+      91,
+      123
+    ],
+    [
+      24,
+      25,
+      56,
+      57,
+      58,
+      89,
+      90,
+      122
+    ],
+    [
+      23,
+      24,
+      55,
+      56,
+      57,
+      88,
+      89,
+      121
+    ],
+    [
+      22,
+      23,
+      54,
+      56,
+      87,
+      88,
+      120
+    ],
+    [
+      21,
+      22,
+      53,
+      54,
+      55,
+      86,
+      87,
+      119
+    ],
+    [
+      20,
+      21,
+      52,
+      53,
+      54,
+      86,
+      118
+    ],
+    [
+      19,
+      20,
+      21,
+      51,
+      53,
+      83,
+      116,
+      117
+    ]
+  ]
+}

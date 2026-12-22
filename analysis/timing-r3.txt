@@ -1,0 +1,16 @@
+XHA-24 timing harness (dudect-style Welch t-test)
+samples=20000 warmup=2000 batch=1 seed=0x9e3779b97f4a7c15 trim=1% os=windows arch=x86_64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+label=aesni-path
+
+workload                    n0      n1     mean0_ns     mean1_ns      diff         t  verdict
+control-constant         10017    9983      57345.2      57496.2     0.26%     -1.00  no evidence
+control-leaky            10009    9991      57804.1     115590.2    99.97%   -268.67  LEAK
+permute-table             9925   10075       2299.7       2290.3    -0.41%      2.72  no evidence
+permute-keyed            10069    9931        151.1        149.7    -0.93%      1.96  no evidence
+ct-eq                     9821   10179       3423.9       3443.9     0.58%     -1.68  no evidence
+
+|t| >= 10: timing depends on the class; 4.5 <= |t| < 10: suspicious;
+|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.
+A null result is not a proof of constant-time execution. The table
+workload is not a cache-eviction or Flush+Reload test.

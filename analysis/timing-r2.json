@@ -1,0 +1,75 @@
+{
+  "label": "",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "os": "windows",
+  "arch": "x86_64",
+  "cols": 32,
+  "rounds": 24,
+  "samples": 20000,
+  "warmup": 2000,
+  "batch": 1,
+  "seed": "0x9e3779b97f4a7c15",
+  "trim_fraction": 0.01,
+  "results": [
+    {
+      "name": "control-constant",
+      "n0": 10017,
+      "n1": 9983,
+      "mean0_ns": 59514.628,
+      "mean1_ns": 59659.428,
+      "sd0_ns": 11478.536,
+      "sd1_ns": 11986.055,
+      "diff_pct": 0.243302,
+      "t": -0.863751,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "control-leaky",
+      "n0": 10009,
+      "n1": 9991,
+      "mean0_ns": 59252.819,
+      "mean1_ns": 119870.264,
+      "sd0_ns": 11665.156,
+      "sd1_ns": 22360.367,
+      "diff_pct": 102.303058,
+      "t": -237.892975,
+      "verdict": "LEAK"
+    },
+    {
+      "name": "permute-table",
+      "n0": 9925,
+      "n1": 10075,
+      "mean0_ns": 2874.360,
+      "mean1_ns": 2911.625,
+      "sd0_ns": 643.917,
+      "sd1_ns": 834.873,
+      "diff_pct": 1.296473,
+      "t": -3.502367,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "permute-keyed",
+      "n0": 10069,
+      "n1": 9931,
+      "mean0_ns": 3291.255,
+      "mean1_ns": 3318.350,
+      "sd0_ns": 1039.025,
+      "sd1_ns": 1216.705,
+      "diff_pct": 0.823227,
+      "t": -1.675540,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "ct-eq",
+      "n0": 9821,
+      "n1": 10179,
+      "mean0_ns": 4695.740,
+      "mean1_ns": 4617.310,
+      "sd0_ns": 1933.251,
+      "sd1_ns": 1647.266,
+      "diff_pct": -1.670247,
+      "t": 3.052249,
+      "verdict": "no evidence"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "xha24-native"
+version = "0.2.0"
+edition = "2021"
+description = "Optional N-API accelerator for the XHA-24 JavaScript reference"
+license = "MIT"
+publish = false
+
+[lib]
+name = "xha24_native"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+xha24 = { path = "../rust" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"

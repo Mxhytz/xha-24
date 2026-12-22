@@ -1,0 +1,85 @@
+{
+  "name": "xha-24",
+  "version": "0.2.0",
+  "description": "XHA-24: experimental 1024/2048/4096-bit sponge-based hash and AEAD (reference implementation)",
+  "main": "src/index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "require": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "xha24": "bin/xha24.js"
+  },
+  "files": [
+    "bin/",
+    "docs/",
+    "index.d.ts",
+    "native/README.md",
+    "native/prebuilds/",
+    "native/xha24_native.node",
+    "wasm/README.md",
+    "wasm/xha24_wasm.wasm",
+    "src/",
+    "CHANGELOG.md",
+    "LICENSE",
+    "README.md",
+    "SECURITY.md",
+    "STRUCTURE.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node scripts/run-tests.js",
+    "coverage": "node scripts/run-tests.js --coverage",
+    "fuzz": "node --test tests/fuzz.test.js",
+    "research": "node --test research/dual-sponge.test.js",
+    "check": "node scripts/check.js",
+    "timing": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-timing --",
+    "timing:smoke": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-timing -- --self-test",
+    "timing:js": "node scripts/timing-js.js",
+    "timing:js:smoke": "node scripts/timing-js.js --self-test",
+    "bitslice": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-bitslice --",
+    "pack:check": "node scripts/check-pack.js",
+    "spec:check": "node scripts/check-spec-freeze.js",
+    "mutation:smoke": "node scripts/mutation-smoke.js",
+    "evidence": "node analysis/verify_evidence.js",
+    "python:test": "python analysis/test_python_reference.py",
+    "verify": "npm test && npm run evidence && npm run check && npm run pack:check && npm run mutation:smoke && npm run python:test && npm run bounds:test && npm run rust:test && npm run rust:kat && npm run diff",
+    "diff": "node scripts/differential-rust.js",
+    "attacks": "node --test tests/mode-attacks.test.js",
+    "kat": "node scripts/gen-kat.js",
+    "bench": "node scripts/bench.js",
+    "native:build": "node scripts/build-native.js",
+    "wasm:build": "node scripts/build-wasm.js",
+    "compare": "node scripts/compare-bench.js",
+    "analyse": "node scripts/analyse-diffusion.js",
+    "connectivity": "node scripts/check-connectivity.js",
+    "bounds": "python analysis/run_bounds.py --cols 32 --rounds 1-7 --time-limit 120",
+    "bounds:test": "python analysis/test_run_bounds.py",
+    "verify-trail": "node analysis/verify_trail.js analysis/witness-cols32-r7.json",
+    "reduce-width": "node analysis/reduce_width.js analysis/witness-cols32-r12.json",
+    "cryptanalysis": "node analysis/cryptanalysis.js --json analysis/cryptanalysis-r1.json",
+    "cryptanalysis:higher-order": "node analysis/cryptanalysis.js --higher-order --json analysis/higher-order-r1.json",
+    "cryptanalysis:3byte": "node analysis/cryptanalysis.js --higher-order-3 --json analysis/higher-order-3byte-r1.json",
+    "rust:test": "cargo test --release --manifest-path rust/Cargo.toml",
+    "rust:kat": "node scripts/gen-rust-vectors.js && cargo run --release --manifest-path rust/Cargo.toml --bin xha24-kat -- rust/tests/vectors.txt",
+    "rust:bench": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-bench"
+  },
+  "keywords": [
+    "cryptography",
+    "sponge",
+    "aead",
+    "siv",
+    "commitment",
+    "experimental"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "private": true
+}
