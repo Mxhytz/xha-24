@@ -51,10 +51,16 @@ for them), and cache-timing behaviour is documented in
 [`docs/05-implementation-notes.md`](docs/05-implementation-notes.md) and is not
 a new finding unless it enables a break beyond the stated model. Fixed-versus-
 random timing screens exist for the Rust keyed and direct plane paths at 32, 64
-and 128 columns and the `/256` JavaScript public API on the native, WebAssembly
-and pure tiers ([`docs/17-side-channel.md`](docs/17-side-channel.md)); they are
-one-machine screening evidence, not a constant-time proof, and do not cover
-cache timing, wider public API modes or error paths. Built-in paths perform
+and 128 columns, the `/256-H` profile, the table path and tag comparison, and
+50 JavaScript public-API workloads (2 controls and 48 real) on the native,
+WebAssembly and pure tiers ([`docs/17-side-channel.md`](docs/17-side-channel.md)).
+The JavaScript screens cover controls, `permuteCT`, `seal`, `open`,
+SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
+failure screens at `/256`, malformed SC version and short frames at `/256` and
+`/1024`, and `ctEqual`. They are one-machine screening evidence, not a
+constant-time proof; they do not cover cache timing, other failure positions,
+arbitrary malformed inputs, validation errors or masked implementations, and
+the JavaScript runs were not affinity-pinned. Built-in paths perform
 best-effort source-level wipes of selected key/state/scratch buffers and
 failed-open outputs ([`docs/17-side-channel.md`](docs/17-side-channel.md)
 section 9). These reduce residency windows but are not an exhaustive-erasure

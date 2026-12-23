@@ -356,16 +356,21 @@ seeded property tests):
   AES-NI path and runs a SIMD128-vectorised plane path for whole-message
   operations. Fixed-versus-random timing harnesses cover the Rust keyed and
   direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table
-  path and tag comparison, plus 23 JavaScript public-API workloads on the
-  native, WebAssembly and pure tiers (controls, `permuteCT`, `seal` and `open`
-  at all four profiles, `open-fail` at `/256` and `/1024`, SIV/commit/SC at
-  `/256`, and `ctEqual`; `docs/17-side-channel.md`). One wasm human
-  `open-fail-1024` cell was borderline (`t = -4.76`) and did not reproduce in
-  the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`). Those
-  measurements are not a constant-time proof, wider SIV/commit/SC profiles,
-  malformed frames and other error paths are untimed, the JavaScript runs were
-  not affinity-pinned, no cache-timing test has been run, and AES-NI is assumed
-  data-independent. Constant-time execution is not guaranteed.
+  path and tag comparison, plus 50 JavaScript public-API workloads (2 controls
+  and 48 real) on the native, WebAssembly and pure tiers: controls, `permuteCT`,
+  `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four
+  profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and
+  short frames at `/256` and `/1024`, and `ctEqual`
+  (`docs/17-side-channel.md`). Across the six r3 runs (human and JSON per tier)
+  no real workload crossed the screening threshold and positive controls were
+  detected; the largest real `abs(t)` was 4.08 on pure human `seal-256h`. One
+  wasm human `open-fail-1024` cell in r2 was borderline (`t = -4.76`) and did
+  not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+  (`-1.88`). Those measurements are not a constant-time proof, other failure
+  positions, arbitrary malformed inputs, validation errors and masked
+  implementations are untimed, the JavaScript runs were not affinity-pinned,
+  no cache-timing test has been run, and AES-NI is assumed data-independent.
+  Constant-time execution is not guaranteed.
 - Memory safety / fault attacks. This is JavaScript.
 
 ---
@@ -878,14 +883,18 @@ Three caveats:
   secret-indexed table loads from the source, but there is no masked arithmetic,
   no proof, and no cache-timing test. Fixed-versus-random timing measurements
   cover the Rust keyed and direct plane paths at 32, 64 and 128 columns, the
-  `/256-H` profile, the table path and tag comparison, and the `/256`
-  JavaScript public API on the native, WebAssembly and pure tiers
-  (`docs/17-side-channel.md`); wider public API modes and error paths are
-  untimed, the JavaScript runs were not affinity-pinned, and AES-NI is assumed
-  data-independent rather than proven so. Built-in paths wipe selected secret
-  buffers, failed-open outputs and the used WebAssembly linear-memory scratch
-  region, but these are best-effort source-level wipes, not exhaustive erasure;
-  see `docs/17-side-channel.md` section 9.
+  `/256-H` profile, the table path and tag comparison, and 50 JavaScript
+  public-API workloads (2 controls and 48 real) on the native, WebAssembly and
+  pure tiers (controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open
+  and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at
+  `/256`, malformed SC version and short frames at `/256` and `/1024`, and
+  `ctEqual`; `docs/17-side-channel.md`); other failure positions, arbitrary
+  malformed inputs and validation errors are untimed, the JavaScript runs were
+  not affinity-pinned, and AES-NI is assumed data-independent rather than
+  proven so. Built-in paths wipe selected secret buffers, failed-open outputs
+  and the used WebAssembly linear-memory scratch region, but these are
+  best-effort source-level wipes, not exhaustive erasure; see
+  `docs/17-side-channel.md` section 9.
 - **The table path is still selectable.** `{ tableFree: false }` restores it
   for benchmarking or for a caller who accepts the cache-timing risk. It is not
   a safe default and the documentation does not present it as one.
@@ -996,18 +1005,21 @@ table-free paths provide is a path with no secret-indexed memory access and no
 secret-dependent branch in the permutation. Rust fixed-versus-random timing
 harnesses at 20,000 samples cover the keyed and direct plane paths at 32, 64 and
 128 columns, the `/256-H` profile, the table path and tag comparison, and a
-separate JavaScript harness covers 23 public-API workloads on the native,
-WebAssembly and pure tiers (controls, `permuteCT`, `seal` and `open` at all
-four profiles, `open-fail` at `/256` and `/1024`, SIV/commit/SC at `/256` and
-`ctEqual`). Both detected their synthetic-leak positive controls and all JSON
-real-workload cells reported no class-dependent timing on the test machine; one
-wasm human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
-reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`).
-They are not a cache-timing test, wider SIV/commit/SC profiles, malformed frames
-and other error paths are untimed, the JavaScript runs were not affinity-pinned,
-the WebAssembly measurement includes the engine and JIT without guaranteeing
-their constant-time behaviour, and other CPUs and engines remain untested. See
-[`17-side-channel.md`](17-side-channel.md).
+separate JavaScript harness covers 50 public-API workloads (2 controls and 48
+real) on the native, WebAssembly and pure tiers: controls, `permuteCT`, `seal`,
+`open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles,
+SIV/commit/SC failure screens at `/256`, malformed SC version and short frames
+at `/256` and `/1024`, and `ctEqual`. Both detected their synthetic-leak
+positive controls and all real workloads in all six r3 runs reported no
+class-dependent timing on the test machine (largest real `abs(t) = 4.08`,
+below the 4.5 screening threshold); the earlier r2 wasm human `open-fail-1024`
+cell (`t = -4.76`) was borderline and did not reproduce in the JSON run (`1.25`)
+or a targeted 60,000-sample repeat (`-1.88`). They are not a cache-timing test,
+other failure positions, arbitrary malformed inputs, validation errors and
+masked implementations are untimed, the JavaScript runs were not
+affinity-pinned, the WebAssembly measurement includes the engine and JIT
+without guaranteeing their constant-time behaviour, and other CPUs and engines
+remain untested. See [`17-side-channel.md`](17-side-channel.md).
 
 The high-level modes select the table-free path with `{ tableFree: true }`,
 which is the default for keyed modes. The old `constantTime` spelling is a

@@ -205,12 +205,17 @@ reported no class-dependent timing for any real workload; the largest real
 `abs(t)` was `2.66` on `permute-plane-1024`. Earlier `/256` runs remain in
 `../analysis/timing-r2.*` (plane fallback) and `../analysis/timing-r3.*`
 (AES-NI). The JavaScript public-API harness `../scripts/timing-js.js` measures
-the `/256` native, WebAssembly and pure tiers separately (`npm run timing:js`).
+50 workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers
+(`npm run timing:js`; controls, `permuteCT`, `seal`, `open`, SIV/commit/SC
+seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens
+at `/256`, malformed SC version and short frames at `/256` and `/1024`, and
+`ctEqual`).
 
 That is a measurement, not a constant-time proof: it is one CPU, one compiler
-and one input model, the JavaScript runs were not affinity-pinned, wider public
-API modes and error paths are untimed, and it is not a cache-timing test. The
-full method, results and limits are in `../docs/17-side-channel.md`.
+and one input model, the JavaScript runs were not affinity-pinned, other
+failure positions, arbitrary malformed inputs and validation errors are
+untimed, and it is not a cache-timing test. The full method, results and limits
+are in `../docs/17-side-channel.md`.
 
 This harness is also what exposed the codegen discrepancy above. Run it on a
 quiet machine and do not make it a per-push CI gate; timing noise on a shared
@@ -292,10 +297,11 @@ other copies outside the explicitly wiped buffers can retain values. See
   operations, including hash and XOF. All paths are tested for byte-for-byte
   equivalence and there are fixed-versus-random timing measurements covering
   the keyed and direct plane paths at 32, 64 and 128 columns, the `/256-H`
-  profile, the table path and the tag comparison, plus the `/256` JavaScript
-  tiers (`../docs/17-side-channel.md`). Those measurements are not proofs, cover
-  one machine and one input model, and leave wider public API modes, error
-  paths and cache timing untested.
+  profile, the table path and the tag comparison, plus 50 JavaScript public-API
+  workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers
+  (`../docs/17-side-channel.md`). Those measurements are not proofs, cover one
+  machine and one input model, and leave other failure positions, arbitrary
+  malformed inputs, validation errors and cache timing untested.
 - **SIMD and `unsafe` are confined to a few modules and the supported widths.**
   `src/aesni.rs` implements `/256`, `/512` and `/1024` on x86-64 behind a
   runtime `aes`/`sse4.1`/`avx` check, so a CPU without those features falls

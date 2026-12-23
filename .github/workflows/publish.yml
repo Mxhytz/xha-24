@@ -20,6 +20,12 @@ jobs:
           registry-url: 'https://npm.pkg.github.com'
       - name: Test
         run: npm test
+      - name: Specification freeze manifest
+        run: npm run spec:check
+      - name: Conformance runner
+        run: npm run conformance
+      - name: Specification bundle consistency
+        run: npm run spec:bundle:check
       - name: Repository hygiene
         run: npm run check
       - name: Packaged artifact links

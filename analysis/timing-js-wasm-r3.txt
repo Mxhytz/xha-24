@@ -1,0 +1,65 @@
+XHA-24 JavaScript timing harness (dudect-style Welch t-test)
+samples=20000 warmup=5000 batch=1 seed=0x9e3779b9 trim=1% platform=win32 arch=x64 tier=wasm profiles=256,256h,512,1024
+node=v24.20.0 cpu=Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz
+label=wasm-r3
+
+workload                    n0      n1     mean0_ns     mean1_ns      diff         t  verdict
+control-constant          9926   10074      39693.7      39689.6    -0.01%      0.03  no evidence
+control-leaky             9943   10057      39659.5      79843.1   101.32%   -235.26  LEAK
+permute-keyed             9928   10072       3682.3       3671.7    -0.29%      0.55  no evidence
+permute-keyed-256h       10051    9949       6023.2       6037.9     0.25%     -0.48  no evidence
+permute-keyed-512        10045    9955      13405.5      13404.0    -0.01%      0.02  no evidence
+permute-keyed-1024       10042    9958      46548.4      47024.3     1.02%     -2.08  no evidence
+seal-256                  9871   10129      14886.7      14914.6     0.19%     -0.32  no evidence
+open-256                  9980   10020      13680.3      13636.2    -0.32%      0.61  no evidence
+seal-256h                 9860   10140      26140.5      26173.6     0.13%     -0.22  no evidence
+open-256h                 9843   10157      23722.9      23820.0     0.41%     -0.86  no evidence
+seal-512                 10143    9857      54258.0      54780.6     0.96%     -1.82  no evidence
+open-512                  9913   10087      73129.7      72601.5    -0.72%      0.95  no evidence
+seal-1024                10046    9954     196868.1     198372.1     0.76%     -1.22  no evidence
+open-1024                10047    9953     192966.9     194801.0     0.95%     -1.52  no evidence
+open-fail-256             9956   10044      13139.6      13071.7    -0.52%      1.12  no evidence
+open-fail-256h           10091    9909      23379.5      23385.7     0.03%     -0.05  no evidence
+open-fail-512             9903   10097      52524.6      52236.1    -0.55%      1.12  no evidence
+open-fail-1024           10023    9977     188059.0     190036.1     1.05%     -1.79  no evidence
+siv-seal-256             10010    9990      24687.5      24844.4     0.64%     -1.14  no evidence
+siv-open-256             10010    9990      22795.1      22896.0     0.44%     -0.89  no evidence
+commit-seal-256          10080    9920      23684.0      23861.9     0.75%     -1.39  no evidence
+commit-open-256          10079    9921      22948.7      22872.3    -0.33%      0.64  no evidence
+sc-seal-256               9884   10116      33289.9      33355.9     0.20%     -0.36  no evidence
+sc-open-256              10007    9993      31935.1      31798.1    -0.43%      0.84  no evidence
+siv-seal-256h             9966   10034      43134.0      42772.4    -0.84%      1.54  no evidence
+siv-open-256h            10054    9946      41095.7      40866.7    -0.56%      1.09  no evidence
+commit-seal-256h          9947   10053      42467.9      42331.6    -0.32%      0.61  no evidence
+commit-open-256h          9981   10019      41011.2      41224.4     0.52%     -1.01  no evidence
+sc-seal-256h             10061    9939      60475.9      60460.6    -0.03%      0.05  no evidence
+sc-open-256h             10012    9988      58951.3      59239.0     0.49%     -0.94  no evidence
+siv-seal-512             10000   10000      82944.1      81846.2    -1.32%      2.54  no evidence
+siv-open-512              9998   10002      79605.5      79803.7     0.25%     -0.51  no evidence
+commit-seal-512           9995   10005      81019.6      80338.4    -0.84%      1.64  no evidence
+commit-open-512          10102    9898      79509.2      80216.6     0.89%     -1.77  no evidence
+sc-seal-512               9924   10076     141048.7     141742.6     0.49%     -0.56  no evidence
+sc-open-512               9935   10065     106563.4     106452.9    -0.10%      0.21  no evidence
+siv-seal-1024             9920   10080     295415.2     296385.0     0.33%     -0.52  no evidence
+siv-open-1024            10088    9912     287953.4     288475.3     0.18%     -0.29  no evidence
+commit-seal-1024         10067    9933     296503.9     296218.8    -0.10%      0.15  no evidence
+commit-open-1024         10067    9933     290560.3     287633.4    -1.01%      1.62  no evidence
+sc-seal-1024             10164    9836     391371.5     391548.6     0.05%     -0.07  no evidence
+sc-open-1024              9980   10020     383990.3     388381.8     1.14%     -1.88  no evidence
+siv-fail-256              9927   10073      22390.2      22336.8    -0.24%      0.48  no evidence
+commit-fail-256           9913   10087      22095.4      21941.7    -0.70%      1.40  no evidence
+sc-commit-fail-256       10065    9935      30948.0      31003.3     0.18%     -0.35  no evidence
+malformed-version-256     9929   10071        283.3        284.4     0.39%     -0.75  no evidence
+malformed-version-1024    9905   10095        241.1        238.6    -1.02%      2.37  no evidence
+malformed-short-256       9951   10049        257.5        258.9     0.54%     -1.33  no evidence
+malformed-short-1024     10063    9937        260.5        259.1    -0.51%      1.00  no evidence
+ct-eq                    10068    9932       7969.3       7969.2    -0.00%      0.00  no evidence
+
+|t| >= 10: timing depends on the class; 4.5 <= |t| < 10: suspicious;
+|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.
+Workload names encode the profile: 256, 256h, 512, 1024.
+open-fail-* compares a tag flipped at the first versus the last tag byte;
+*-fail-* and malformed-* reject both classes and return null. Public API
+calls include JavaScript wrapper, dispatch and copy cost. This is not a
+cache test or a constant-time proof; the WebAssembly and native tiers run
+inside Node, so engine and JIT timing is included.

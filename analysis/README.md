@@ -270,6 +270,9 @@ cryptanalysis; `docs/15-assurance-case.md` states the scope.
 | `timing-js-wasm-r2.txt`, `timing-js-wasm-r2.json` | JavaScript public-API timing runs, 23 workloads, WebAssembly tier (2026-12-22) |
 | `timing-js-pure-r2.txt`, `timing-js-pure-r2.json` | JavaScript public-API timing runs, 23 workloads, pure-JavaScript tier (2026-12-22) |
 | `timing-js-wasm-open-fail-1024-r2.json` | targeted 60,000-sample wasm repeat of `open-fail-1024` (2026-12-22) |
+| `timing-js-native-r3.txt`, `timing-js-native-r3.json` | JavaScript public-API timing runs, 50 workloads, native N-API tier (2026-12-23) |
+| `timing-js-wasm-r3.txt`, `timing-js-wasm-r3.json` | JavaScript public-API timing runs, 50 workloads, WebAssembly tier (2026-12-23) |
+| `timing-js-pure-r3.txt`, `timing-js-pure-r3.json` | JavaScript public-API timing runs, 50 workloads, pure-JavaScript tier (2026-12-23) |
 | `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
 
 ### Benchmark protocol
@@ -321,22 +324,31 @@ of `xha24-timing` (2,000 warm-up, 1% trimmed Welch t-test) pinned to CPU 0: run 
 is human output, run B is JSON from the newer schema with top-level `profiles`
 and per-result `cols`/`rounds`. The positive control reported `abs(t) = 246.38`
 and `334.54`, and the largest real-workload `abs(t)` was `2.66`; every real
-workload was below the `4.5` screening threshold. The `timing-js-*-r2.*`
-artifacts come from `scripts/timing-js.js` at 20,000 samples and 5,000 warm-up on
-23 public-API workloads across the native, WebAssembly and pure tiers; separate
-human and JSON runs per tier found no class-dependent timing in every JSON real
-workload, with positive controls from 197.07 to 411.90 (negative control below
-1.17) and largest real JSON `abs(t)` 2.73 native, 1.94 wasm and 1.92 pure. The
-wasm human `open-fail-1024` cell was borderline at `t = -4.76` and did not
-reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
-(`analysis/timing-js-wasm-open-fail-1024-r2.json`, `t = -1.88`). The earlier
-`timing-js-*-r1.*` artifacts covered only the `/256` public API (`permuteCT`,
-`seal`, `ctEqual`) for the three tiers; separate human and JSON runs all
-reported no class-dependent timing, with positive controls from 127.07 to
-411.90 and largest real `abs(t) = 2.47`. The JavaScript runs were not
-affinity-pinned. These are screening measurements, not proofs of constant time
-and not cache tests; see `../docs/17-side-channel.md` for the full scope, limits
-and the earlier `timing-r1` through `timing-r3` history.
+workload was below the `4.5` screening threshold. The `timing-js-*-r3.*`
+artifacts come from `scripts/timing-js.js` at 20,000 samples and 5,000 warm-up
+on 50 public-API workloads (2 controls and 48 real) across the native,
+WebAssembly and pure tiers; separate human and JSON runs per tier detected
+positive controls from `abs(t) = 198.15` to `251.18`, kept the negative control
+at or below `2.89`, and reported `no evidence` for every real workload in all
+six runs. The largest real `abs(t)` was 4.08 (pure human `seal-256h`); the
+largest real JSON `abs(t)` was 3.35 native, 3.02 wasm and 3.59 pure. Workloads
+cover `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at
+all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC
+version and short frames at `/256` and `/1024`, and `ctEqual`. The earlier
+`timing-js-*-r2.*` artifacts used 23 workloads: all JSON real cells were
+`no evidence`, with positive controls from 197.07 to 411.90 (negative control
+below 1.17) and largest real JSON `abs(t)` 2.73 native, 1.94 wasm and 1.92
+pure; the wasm human `open-fail-1024` cell was borderline at `t = -4.76` and
+did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+(`analysis/timing-js-wasm-open-fail-1024-r2.json`, `t = -1.88`). r3 repeated
+`open-fail-1024` on all tiers with no evidence (wasm human `t = -1.79`, JSON
+`1.33`). The earlier `timing-js-*-r1.*` artifacts covered only the `/256`
+public API (`permuteCT`, `seal`, `ctEqual`) for the three tiers; separate human
+and JSON runs all reported no class-dependent timing, with positive controls
+from 127.07 to 411.90 and largest real `abs(t) = 2.47`. The JavaScript runs
+were not affinity-pinned. These are screening measurements, not proofs of
+constant time and not cache tests; see `../docs/17-side-channel.md` for the
+full scope, limits and the earlier `timing-r1` through `timing-r3` history.
 
 Every number quoted in `docs/` should be reproducible from a file in this
 directory: a bound from `bounds-cols<N>.json`, an upper bound from a

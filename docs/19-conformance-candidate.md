@@ -115,12 +115,21 @@ detect accidental drift but cannot establish that the files are correct.
 ## 6. Reproduction
 
 ```console
+$ npm run spec:check
 $ npm run conformance
 $ npm run conformance -- --json
 $ npm run spec:bundle:check
 $ node --test tests/conformance.test.js
 ```
 
-`npm run verify` includes the conformance runner and bundle check alongside the
-unit tests, evidence audit, hygiene, packaging, mutation smoke test, Python
-reference, bounds tests, Rust tests, Rust KAT and differential check.
+`npm run verify` runs `spec:check`, the conformance runner and the bundle check
+alongside the unit tests, evidence audit, hygiene, packaging, mutation smoke
+test, Python reference, bounds tests, Rust tests, Rust KAT and differential
+check. The JavaScript CI job, Windows CI job and publish workflow also run
+`spec:check`, `conformance` and `spec:bundle:check` as consistency gates. The
+frozen candidate record in
+[`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) still describes
+`spec:check` as a manual check; that describes the record's original status.
+Running it in CI and `verify` now makes drift visible as an internal
+consistency gate, without changing the candidate or making it normative,
+independently reviewed or a standard.

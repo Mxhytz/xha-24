@@ -13,8 +13,9 @@ production gap analysis is in
 - No external cryptanalysis and no independent review. This is the largest gap.
 - The specification is non-normative. [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md)
   pins a candidate and its vectors by hash, and [`19-conformance-candidate.md`](19-conformance-candidate.md)
-  adds a runner and deterministic bundle, but they are internal consistency and
-  packaging checks; there is no standard and no review.
+  adds a manifest check, conformance runner and deterministic bundle, but they
+  are internal consistency and packaging checks; there is no standard and no
+  review.
 - No deployment history, failure history or standardisation record.
 - No prior-art review.
 
@@ -32,10 +33,12 @@ production gap analysis is in
 ## 3. Implementation and side channels
 
 - No verified constant-time implementation. Fixed-versus-random timing screens
-  cover one machine, one input model and 23 JavaScript workloads plus the Rust
-  keyed and plane paths at all widths; cache, power, fault, other CPUs and
-  engines, wider SIV/commit/SC profiles and most error paths are untested, and
-  one wasm human `open-fail-1024` screen was borderline and did not reproduce.
+  cover one machine, one input model, 50 JavaScript workloads (2 controls and
+  48 real) and the Rust keyed and plane paths at all widths; cache, power,
+  fault, other CPUs and engines, other failure positions, arbitrary malformed
+  inputs, validation errors and masked implementations are untested. One wasm
+  human `open-fail-1024` screen in the earlier r2 run was borderline and did
+  not reproduce.
 - Zeroization is best-effort source-level cleanup. There is no exhaustive
   erasure guarantee, no formal memory-hardening tool, and no policy for
   deployment key storage, swap or core dumps.
@@ -60,10 +63,12 @@ production gap analysis is in
   [`14-round-count-decision.md`](14-round-count-decision.md).
 - The exhaustive 69-minor MDS test, cross-profile and cross-mode rejection
   tests, mechanical evidence audit, zeroization tests, accelerator parity
-  and tamper tests, and the non-normative conformance runner and deterministic
-  specification bundle are implemented. See
-  [`13-evidence-ledger.md`](13-evidence-ledger.md) rows 6, 14b, 15 to 15e and
-  18b, and [`19-conformance-candidate.md`](19-conformance-candidate.md).
+  and tamper tests, and the non-normative freeze manifest check, conformance
+  runner and deterministic specification bundle are implemented. The three
+  consistency checks run in CI, and `spec:check` is included in
+  `npm run verify`. See [`13-evidence-ledger.md`](13-evidence-ledger.md) rows
+  6, 14b, 15 to 15e, 18 and 18b, and
+  [`19-conformance-candidate.md`](19-conformance-candidate.md).
 
 ## 6. What would change the label
 

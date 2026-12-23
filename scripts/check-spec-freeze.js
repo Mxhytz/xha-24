@@ -8,7 +8,10 @@
  * means the candidate no longer describes the working tree: either record a new
  * candidate or revert the change.
  *
- * Run with `npm run spec:check`. This is a manual check, not a per-push gate.
+ * Run with `npm run spec:check`. CI and `npm run verify` run this as a
+ * consistency gate; a passing check confirms the pinned candidate matches the
+ * working tree, not that the candidate is a standard or independently
+ * reviewed.
  */
 
 const crypto = require('node:crypto');

@@ -99,16 +99,20 @@ AEAD has a similar first-block leak, which is executed and documented in
   not a verified constant-time implementation: there is no masked arithmetic,
   no cache measurement and no proof. Fixed-versus-random timing tests at 20,000
   samples cover the Rust keyed and direct plane paths at 32, 64 and 128
-  columns, the `/256-H` profile, the table path and tag comparison, and 23
-  JavaScript public-API workloads on the native, WebAssembly and pure tiers
-  (controls, `permuteCT`, `seal` and `open` at all four profiles, `open-fail`
-  at `/256` and `/1024`, SIV/commit/SC at `/256`, and `ctEqual`;
-  `docs/17-side-channel.md`). One wasm human `open-fail-1024` cell was
-  borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
-  targeted 60,000-sample repeat (`-1.88`). The JavaScript runs were not
-  affinity-pinned, wider SIV/commit/SC profiles, malformed frames and other
-  error paths are untimed, other engines and CPUs are untested, and the AES-NI
-  path trusts the hardware AES unit to be data-independent. Hash and
+  columns, the `/256-H` profile, the table path and tag comparison, and 50
+  JavaScript public-API workloads (2 controls and 48 real) on the native,
+  WebAssembly and pure tiers (controls, `permuteCT`, `seal`, `open`,
+  SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
+  failure screens at `/256`, malformed SC version and short frames at `/256`
+  and `/1024`, and `ctEqual`; `docs/17-side-channel.md`). Across the six r3
+  runs no real workload crossed the screening threshold, positive controls
+  were detected, and the largest real `abs(t)` was 4.08. In the earlier r2 run
+  one wasm human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
+  reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+  (`-1.88`). The JavaScript runs were not affinity-pinned, other failure
+  positions, arbitrary malformed inputs, validation errors and masked
+  implementations are untimed, other engines and CPUs are untested, and the
+  AES-NI path trusts the hardware AES unit to be data-independent. Hash and
   XOF use the AES-NI path in Rust and the addon, the SIMD128 plane path in
   the WebAssembly tier, and keep the table path in pure JavaScript and as
   Rust's table fallback because their input is public.
@@ -148,15 +152,15 @@ The measured comparison is in `docs/09-comparison.md`. The summary:
   the source.
   Fixed-versus-random timing tests of the Rust keyed and direct plane paths at
   20,000 samples found no class-dependent timing across 32, 64 and 128 columns,
-  the `/256-H` profile, the table path and the tag comparison, and 23
-  JavaScript public-API workloads on the native, WebAssembly and pure tiers
-  also showed none in the JSON runs; one wasm human `open-fail-1024` screen was
-  borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
-  targeted 60,000-sample repeat (`-1.88`).
-  They are not a constant-time proof, cover one machine and one input model,
-  do not test caches, wider public API modes or error paths, leave the
-  JavaScript runs unpinned, and trust AES-NI rather than measuring it
-  (`docs/17-side-channel.md`).
+  the `/256-H` profile, the table path and the tag comparison; 50 JavaScript
+  public-API workloads (2 controls and 48 real) on the native, WebAssembly and
+  pure tiers also found no evidence in all six r3 runs. One wasm human
+  `open-fail-1024` screen in the earlier r2 run was borderline (`t = -4.76`)
+  and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample
+  repeat (`-1.88`). They are not a constant-time proof, cover one machine and
+  one input model, do not test caches, other failure positions or arbitrary
+  malformed inputs, leave the JavaScript runs unpinned, and trust AES-NI rather
+  than measuring it (`docs/17-side-channel.md`).
 - BLAKE3 is faster still, and parallel.
 
 XHA-24 has no assurance argument to set against those numbers, and the wider
@@ -179,12 +183,12 @@ There is no shortcut. The minimum credible sequence is:
    three-byte scan moves the `/256` frontier from 12 to 14 rounds, so the 2x
    margin is not met there.
 4. Measure the implementation with dudect or an equivalent tool, and close the
-   gaps. The Rust keyed and plane paths at all widths and 23 JavaScript
-   public-API workloads on the native, WebAssembly and pure tiers have a first
-   measurement (`docs/17-side-channel.md`), but wider SIV/commit/SC profiles,
-   malformed frames and other error paths, other platforms and engines, a masked
-   implementation, a cache test and a measurement of the AES unit's data
-   independence are still missing.
+   gaps. The Rust keyed and plane paths at all widths and 50 JavaScript
+   public-API workloads (2 controls and 48 real) on the native, WebAssembly and
+   pure tiers have a first measurement (`docs/17-side-channel.md`), but other
+   failure positions, arbitrary malformed inputs, validation errors, other
+   platforms and engines, a masked implementation, a cache test and a
+   measurement of the AES unit's data independence are still missing.
 5. Add multi-user and nonce-misuse arguments for the modes.
 6. Publish the results, including negative ones, and wait for others to attack
    them.

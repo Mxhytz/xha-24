@@ -57,7 +57,7 @@
     "mutation:smoke": "node scripts/mutation-smoke.js",
     "evidence": "node analysis/verify_evidence.js",
     "python:test": "python analysis/test_python_reference.py",
-    "verify": "npm test && npm run evidence && npm run conformance && npm run spec:bundle:check && npm run check && npm run pack:check && npm run mutation:smoke && npm run python:test && npm run bounds:test && npm run rust:test && npm run rust:kat && npm run diff",
+    "verify": "npm test && npm run evidence && npm run spec:check && npm run conformance && npm run spec:bundle:check && npm run check && npm run pack:check && npm run mutation:smoke && npm run python:test && npm run bounds:test && npm run rust:test && npm run rust:kat && npm run diff",
     "diff": "node scripts/differential-rust.js",
     "attacks": "node --test tests/mode-attacks.test.js",
     "kat": "node scripts/gen-kat.js",

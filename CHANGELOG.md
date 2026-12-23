@@ -18,6 +18,35 @@ may change output bytes and therefore every frozen vector.
 
 ### Changed
 
+- Extended the JavaScript timing harness on 2026-12-23 to 50 workloads and
+  recorded six r3 artifacts (`analysis/timing-js-{native,wasm,pure}-r3.{txt,json}`)
+  with no crypto-core, output, KAT, profile, vector or round-count change. The
+  50 workloads (2 controls and 48 real) cover `permuteCT`, `seal`, `open`,
+  SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
+  failure screens at `/256`, malformed SC version and short frames at `/256`
+  and `/1024`, and `ctEqual`; every rejection workload validates that both
+  classes return `null`. Separate human and JSON runs at 20,000 samples across
+  the native, WebAssembly and pure tiers detected positive controls from
+  `abs(t) = 198.15` to `251.18`, kept the negative control at or below `2.89`,
+  and reported `no evidence` for every real workload in all six runs (largest
+  real `abs(t) = 4.08`, pure human `seal-256h`; largest real JSON `abs(t)` 3.35
+  native, 3.02 wasm, 3.59 pure). The earlier r2 wasm human `open-fail-1024`
+  cell (`t = -4.76`) was repeated with no evidence (`t = -1.79` human, `1.33`
+  JSON). Updated `docs/17-side-channel.md`, `docs/05-implementation-notes.md`,
+  `docs/08-adversarial.md`, `docs/09-comparison.md`,
+  `docs/10-production-readiness.md`, `docs/12-security-comparison.md`,
+  `docs/13-evidence-ledger.md`, `docs/15-assurance-case.md`,
+  `docs/16-open-issues.md`, `docs/19-conformance-candidate.md`, `README.md`,
+  `analysis/README.md` and `STRUCTURE.md`. These are one-machine screening
+  measurements, not a constant-time proof or a cache test.
+- Wired the non-normative consistency checks into CI and the local verify
+  sequence on 2026-12-23 with no frozen-file, output, KAT, profile or
+  round-count change. `npm run spec:check`, `npm run conformance` and
+  `npm run spec:bundle:check` now run in the JavaScript and Windows CI jobs and
+  the publish workflow, and `spec:check` was added to `npm run verify`. The
+  timing harness remains a manual check, not a CI gate. The gates check
+  internal consistency only; they do not make the candidate normative or
+  replace independent review.
 - Added a non-normative conformance candidate runner and deterministic
   specification bundle on 2026-12-22 with no change to output bytes, KATs,
   frozen vectors, profiles or round counts. `scripts/conformance.js`

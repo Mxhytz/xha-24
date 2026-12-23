@@ -26,11 +26,18 @@
  *     and 64-byte message, including wrapper, dispatch, copying and allocation.
  *   - `open-{256,256h,512,1024}`: `api.open` on fixed or random valid sealed
  *     inputs and the same public wrapper.
- *   - `open-fail-{256,1024}`: `api.open` with a valid ciphertext whose tag is
- *     flipped at the first versus the last tag byte; both classes must return
- *     null. This screens failure handling for failure-position timing.
- *   - `siv-seal-256`, `siv-open-256`, `commit-seal-256`, `commit-open-256`,
- *     `sc-seal-256`, `sc-open-256`: the other public keyed modes at `/256`.
+ *   - `open-fail-{256,256h,512,1024}`: `api.open` with a valid ciphertext
+ *     whose tag is flipped at the first versus the last tag byte; both classes
+ *     must return null. This screens failure handling for failure-position timing.
+ *   - `siv-seal-*`, `siv-open-*`, `commit-seal-*`, `commit-open-*`,
+ *     `sc-seal-*`, `sc-open-*`: the other public keyed modes at all four
+ *     profiles.
+ *   - `siv-fail-256`, `commit-fail-256`, `sc-commit-fail-256`: failure-path
+ *     screens at `/256` for the SIV tag, the committing-profile commitment and
+ *     the SC-frame commitment. Both classes return null.
+ *   - `malformed-version-{256,1024}` and `malformed-short-{256,1024}`:
+ *     malformed SC frames that fail the version check or the minimum-length
+ *     check; both classes return null.
  *   - `ct-eq`: `api.ctEqual` on equal versus one-bit-different 32-byte tags,
  *     100 calls per sample.
  *
@@ -78,13 +85,21 @@ Workloads:
   permute-keyed, permute-keyed-256h, permute-keyed-512, permute-keyed-1024,
   seal-256, seal-256h, seal-512, seal-1024,
   open-256, open-256h, open-512, open-1024,
-  open-fail-256, open-fail-1024,
+  open-fail-256, open-fail-256h, open-fail-512, open-fail-1024,
   siv-seal-256, siv-open-256, commit-seal-256, commit-open-256,
-  sc-seal-256, sc-open-256, ct-eq
+  sc-seal-256, sc-open-256, and the same six modes at 256h, 512 and 1024,
+  siv-fail-256, commit-fail-256, sc-commit-fail-256,
+  malformed-version-256, malformed-version-1024,
+  malformed-short-256, malformed-short-1024, ct-eq
 
 The open-fail workloads compare a tag flipped at the first versus the last tag
-byte, with the plaintext and every other byte identical. They screen the
-failure path for failure-position timing; both classes return null.
+byte, with the plaintext and every other byte identical. The other fail
+workloads compare two positions in the SIV tag, committing-profile commitment
+or SC commitment. Malformed-version compares two invalid version bytes; both
+classes fail the version check. Malformed-short compares fixed and random
+content at one length below the minimum SC frame. Every rejection workload
+returns null in both classes. The fail and malformed workloads screen the
+public wrapper, not a constant-time claim.
 
 Tier selection is by environment:
   default            native addon when present, otherwise WebAssembly or pure
@@ -599,6 +614,213 @@ class OpenFailWorkload {
   }
 }
 
+class SivFailWorkload {
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    this.name = `siv-fail-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    const inp = fixedInput(p);
+    const sealed = xha.sivSeal(profile, inp.key, inp.nonce, inp.ad, inp.msg);
+    this.sealed = sealed;
+    // The SIV tag is the first `cols` bytes of the sealed output.
+    this.first = 0;
+    this.last = p.cols - 1;
+    this.current = {
+      key: inp.key.slice(),
+      nonce: inp.nonce.slice(),
+      ad: inp.ad.slice(),
+      sealed: new Uint8Array(sealed.length),
+    };
+    for (const pos of [this.first, this.last]) {
+      const mutated = sealed.slice();
+      mutated[pos] ^= 1;
+      if (xha.sivOpen(profile, inp.key, inp.nonce, inp.ad, mutated) !== null) {
+        throw new Error(`${this.name}: tag flip at ${pos} did not fail`);
+      }
+    }
+  }
+
+  prepare(cls) {
+    this.current.sealed.set(this.sealed);
+    const pos = cls ? this.last : this.first;
+    this.current.sealed[pos] ^= 1;
+  }
+
+  run() {
+    const c = this.current;
+    const out = xha.sivOpen(this.profile, c.key, c.nonce, c.ad, c.sealed);
+    SINK[0] = (SINK[0] ^ (out === null ? 1 : 0)) | 0;
+  }
+}
+
+class CommitFailWorkload {
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    this.name = `commit-fail-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    const inp = fixedInput(p);
+    const sealed = xha.commitSeal(profile, inp.key, inp.nonce, inp.ad, inp.msg);
+    this.sealed = sealed;
+    // The committing AEAD appends a rate-sized commitment to the sealed body.
+    this.first = sealed.length - 2 * p.cols;
+    this.last = sealed.length - 1;
+    this.current = {
+      key: inp.key.slice(),
+      nonce: inp.nonce.slice(),
+      ad: inp.ad.slice(),
+      sealed: new Uint8Array(sealed.length),
+    };
+    for (const pos of [this.first, this.last]) {
+      const mutated = sealed.slice();
+      mutated[pos] ^= 1;
+      if (xha.commitOpen(profile, inp.key, inp.nonce, inp.ad, mutated) !== null) {
+        throw new Error(`${this.name}: commitment flip at ${pos} did not fail`);
+      }
+    }
+  }
+
+  prepare(cls) {
+    this.current.sealed.set(this.sealed);
+    const pos = cls ? this.last : this.first;
+    this.current.sealed[pos] ^= 1;
+  }
+
+  run() {
+    const c = this.current;
+    const out = xha.commitOpen(this.profile, c.key, c.nonce, c.ad, c.sealed);
+    SINK[0] = (SINK[0] ^ (out === null ? 1 : 0)) | 0;
+  }
+}
+
+class ScCommitFailWorkload {
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    this.name = `sc-commit-fail-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    const inp = fixedInput(p);
+    const sealed = xha.scSeal(profile, inp.key, inp.ad, inp.msg, { nonce: inp.nonce });
+    this.sealed = sealed;
+    // The SC frame ends with a rate-sized commitment.
+    this.first = sealed.length - 2 * p.cols;
+    this.last = sealed.length - 1;
+    this.current = {
+      key: inp.key.slice(),
+      ad: inp.ad.slice(),
+      sealed: new Uint8Array(sealed.length),
+    };
+    for (const pos of [this.first, this.last]) {
+      const mutated = sealed.slice();
+      mutated[pos] ^= 1;
+      if (xha.scOpen(profile, inp.key, inp.ad, mutated) !== null) {
+        throw new Error(`${this.name}: SC commitment flip at ${pos} did not fail`);
+      }
+    }
+  }
+
+  prepare(cls) {
+    this.current.sealed.set(this.sealed);
+    const pos = cls ? this.last : this.first;
+    this.current.sealed[pos] ^= 1;
+  }
+
+  run() {
+    const c = this.current;
+    const out = xha.scOpen(this.profile, c.key, c.ad, c.sealed);
+    SINK[0] = (SINK[0] ^ (out === null ? 1 : 0)) | 0;
+  }
+}
+
+class MalformedVersionWorkload {
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    this.name = `malformed-version-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    const inp = fixedInput(p);
+    this.key = inp.key.slice();
+    this.ad = inp.ad.slice();
+    const len = 1 + 4 * p.cols + MESSAGE_LEN;
+    const fixedFrame = fixedBytes(len, 23, 9);
+    fixedFrame[0] = 0x00;
+    const rng = new Rng(stringSeed(this.name));
+    this.random = [];
+    for (let i = 0; i < 64; i++) {
+      const frame = bytesFromRng(rng, len);
+      frame[0] = 0xff;
+      this.random.push(frame);
+    }
+    this.fixedFrame = fixedFrame;
+    this.frame = new Uint8Array(len);
+    if (xha.scOpen(profile, this.key, this.ad, fixedFrame) !== null) {
+      throw new Error(`${this.name}: invalid version byte did not fail`);
+    }
+    if (xha.scOpen(profile, this.key, this.ad, this.random[0]) !== null) {
+      throw new Error(`${this.name}: random invalid version byte did not fail`);
+    }
+  }
+
+  prepare(cls, rng) {
+    const idx = rng.nextIndex(this.random.length);
+    const fixedSrc = this.fixedFrame;
+    const randomSrc = this.random[idx];
+    this.frame.set(fixedSrc);
+    this.frame.set(randomSrc);
+    this.frame.set(cls ? randomSrc : fixedSrc);
+  }
+
+  run() {
+    const out = xha.scOpen(this.profile, this.key, this.ad, this.frame);
+    SINK[0] = (SINK[0] ^ (out === null ? 1 : 0)) | 0;
+  }
+}
+
+class MalformedShortWorkload {
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    this.name = `malformed-short-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    const inp = fixedInput(p);
+    this.key = inp.key.slice();
+    this.ad = inp.ad.slice();
+    // One byte below the minimum SC frame length: 1 + 4 * cols.
+    const len = 4 * p.cols;
+    this.fixedFrame = fixedBytes(len, 23, 9);
+    const rng = new Rng(stringSeed(this.name));
+    this.random = [];
+    for (let i = 0; i < 64; i++) this.random.push(bytesFromRng(rng, len));
+    this.frame = new Uint8Array(len);
+    if (xha.scOpen(profile, this.key, this.ad, this.fixedFrame) !== null) {
+      throw new Error(`${this.name}: short frame did not fail`);
+    }
+    if (xha.scOpen(profile, this.key, this.ad, this.random[0]) !== null) {
+      throw new Error(`${this.name}: random short frame did not fail`);
+    }
+  }
+
+  prepare(cls, rng) {
+    const idx = rng.nextIndex(this.random.length);
+    const fixedSrc = this.fixedFrame;
+    const randomSrc = this.random[idx];
+    this.frame.set(fixedSrc);
+    this.frame.set(randomSrc);
+    this.frame.set(cls ? randomSrc : fixedSrc);
+  }
+
+  run() {
+    const out = xha.scOpen(this.profile, this.key, this.ad, this.frame);
+    SINK[0] = (SINK[0] ^ (out === null ? 1 : 0)) | 0;
+  }
+}
+
 class CtEqWorkload {
   constructor() {
     this.name = 'ct-eq';
@@ -696,10 +918,10 @@ function printHuman(cfg, results) {
   console.log('|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.');
   console.log('Workload names encode the profile: 256, 256h, 512, 1024.');
   console.log('open-fail-* compares a tag flipped at the first versus the last tag byte;');
-  console.log('both classes must return null. The public API calls include JavaScript');
-  console.log('wrapper, dispatch and copy cost. This is not a cache test or a');
-  console.log('constant-time proof; the WebAssembly and native tiers run inside Node,');
-  console.log('so engine and JIT timing is included.');
+  console.log('*-fail-* and malformed-* reject both classes and return null. Public API');
+  console.log('calls include JavaScript wrapper, dispatch and copy cost. This is not a');
+  console.log('cache test or a constant-time proof; the WebAssembly and native tiers run');
+  console.log('inside Node, so engine and JIT timing is included.');
 }
 
 function printJson(cfg, results) {
@@ -775,14 +997,25 @@ function main() {
       [`seal-${profile}`, () => new ModeWorkload('seal', profile)],
       [`open-${profile}`, () => new ModeWorkload('open', profile)],
     ]),
-    ['open-fail-256', () => new OpenFailWorkload('256')],
-    ['open-fail-1024', () => new OpenFailWorkload('1024')],
-    ['siv-seal-256', () => new ModeWorkload('siv-seal', '256')],
-    ['siv-open-256', () => new ModeWorkload('siv-open', '256')],
-    ['commit-seal-256', () => new ModeWorkload('commit-seal', '256')],
-    ['commit-open-256', () => new ModeWorkload('commit-open', '256')],
-    ['sc-seal-256', () => new ModeWorkload('sc-seal', '256')],
-    ['sc-open-256', () => new ModeWorkload('sc-open', '256')],
+    ...PROFILE_NAMES.map((profile) => [
+      `open-fail-${profile}`,
+      () => new OpenFailWorkload(profile),
+    ]),
+    ...PROFILE_NAMES.flatMap((profile) => [
+      [`siv-seal-${profile}`, () => new ModeWorkload('siv-seal', profile)],
+      [`siv-open-${profile}`, () => new ModeWorkload('siv-open', profile)],
+      [`commit-seal-${profile}`, () => new ModeWorkload('commit-seal', profile)],
+      [`commit-open-${profile}`, () => new ModeWorkload('commit-open', profile)],
+      [`sc-seal-${profile}`, () => new ModeWorkload('sc-seal', profile)],
+      [`sc-open-${profile}`, () => new ModeWorkload('sc-open', profile)],
+    ]),
+    ['siv-fail-256', () => new SivFailWorkload('256')],
+    ['commit-fail-256', () => new CommitFailWorkload('256')],
+    ['sc-commit-fail-256', () => new ScCommitFailWorkload('256')],
+    ['malformed-version-256', () => new MalformedVersionWorkload('256')],
+    ['malformed-version-1024', () => new MalformedVersionWorkload('1024')],
+    ['malformed-short-256', () => new MalformedShortWorkload('256')],
+    ['malformed-short-1024', () => new MalformedShortWorkload('1024')],
     ['ct-eq', () => new CtEqWorkload()],
   ];
   const workloads = specs

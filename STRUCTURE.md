@@ -20,7 +20,7 @@ xha-24/
 ├── bin/            command-line interface
 ├── docs/           design, specification, evidence and operations
 ├── .cargo/         target config enabling SIMD128 for the wasm build
-└── .github/        CI workflow
+└── .github/        CI and publish workflows
 ```
 
 The public API is `src/index.js`. Anything outside `src/` is evidence, tooling,
@@ -100,7 +100,7 @@ has its own tests (`npm run research`) and does not run in `npm test` or
 | `bitslice-r*.json` | Bitsliced S-box and plane-permutation benchmark spikes |
 | `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
 | `timing-r*.txt`, `timing-r*.json` | Rust timing runs |
-| `timing-js-*-r1.txt`, `timing-js-*-r1.json`, `timing-js-*-r2.txt`, `timing-js-*-r2.json` | JavaScript public-API timing runs for the native, WebAssembly and pure tiers (r1 `/256`; r2 23 workloads) |
+| `timing-js-*-r1.txt`, `timing-js-*-r1.json`, `timing-js-*-r2.txt`, `timing-js-*-r2.json`, `timing-js-*-r3.txt`, `timing-js-*-r3.json` | JavaScript public-API timing runs for the native, WebAssembly and pure tiers (r1 `/256`; r2 23 workloads; r3 50 workloads) |
 | `timing-js-wasm-open-fail-1024-r2.json` | targeted wasm 60,000-sample repeat |
 | `bench-rust-r*.json`, `bench-js-*-r*.json` | Recorded throughput runs |
 | `bench-js-pure-r2.json` | pure-JavaScript throughput after the MixColumns local-load optimisation |
@@ -146,11 +146,11 @@ is implementation hardening, not a constant-time guarantee.
 | `run-tests.js` | Run the public test suite |
 | `check.js` | Repository hygiene, links, em dashes, version sync |
 | `check-pack.js` | Resolve Markdown links against the `npm pack` file list |
-| `check-spec-freeze.js` | Verify the SHA-256 manifest in the spec freeze candidate |
+| `check-spec-freeze.js` | Verify the SHA-256 manifest in the spec freeze candidate (workspace consistency gate in CI and `npm run verify`) |
 | `conformance.js` | Non-normative conformance candidate runner: manifest, schemas, derived constants and 72 vector checks |
 | `spec-bundle.js` | Deterministic specification/vector bundle builder and `--check` verifier |
 | `mutation-smoke.js`, `mutation-preload.js` | Break one permutation path or constant and require the KAT to fail |
-| `timing-js.js` | JavaScript public-API fixed-versus-random timing harness (23 workloads) for the native, WebAssembly and pure tiers |
+| `timing-js.js` | JavaScript public-API fixed-versus-random timing harness (50 workloads) for the native, WebAssembly and pure tiers |
 | `gen-kat.js` | Regenerate `tests/kat.json` |
 | `gen-rust-vectors.js` | Regenerate `rust/tests/vectors.txt` |
 | `differential-rust.js` | Randomised JavaScript versus Rust check |
@@ -249,7 +249,7 @@ a key is never accepted as a positional argument.
 - `rust/tests/vectors.txt`
 - `analysis/bounds-*.json`, `analysis/witness-*.json`
 - `analysis/cryptanalysis-r1.json`, `analysis/higher-order-*.json`
-- `analysis/bench-*.json`, `analysis/timing-js-*-r2.*`
+- `analysis/bench-*.json`, `analysis/timing-js-*-r2.*`, `analysis/timing-js-*-r3.*`
 - `analysis/spec-bundle-*.json`
 - `rust/target/`, `native/target/`, `wasm/target/`
 - `native/xha24_native.node` after `npm run native:build`

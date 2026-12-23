@@ -125,17 +125,21 @@ markers `0x11`, `0x12`, `0x13`.
 - **Side channels.** Fixed-versus-random timing tests at 20,000 samples found
   no class-dependent timing on one machine for the Rust keyed and direct plane
   paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and tag
-  comparison, and 23 JavaScript public-API workloads on the native, WebAssembly
-  and pure tiers (controls, `permuteCT`, `seal` and `open` at all four profiles,
-  `open-fail` at `/256` and `/1024`, SIV/commit/SC at `/256`, and `ctEqual`;
-  `docs/17-side-channel.md`). One wasm human `open-fail-1024` cell was
-  borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
-  targeted 60,000-sample repeat (`-1.88`). They are not a proof: cache timing
-  is untested, wider SIV/commit/SC profiles, malformed frames and other error
-  paths are untimed, the JavaScript runs were not affinity-pinned, other CPUs
-  and engines are untested, AES-NI is assumed data-independent rather than
-  tested, and the pure-JS `hash`/`xof` paths still default to the table path.
-  Best-effort zeroization and scratch cleanup exist across tiers but are not an
+  comparison, and 50 JavaScript public-API workloads (2 controls and 48 real)
+  on the native, WebAssembly and pure tiers: controls, `permuteCT`, `seal`,
+  `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles,
+  SIV/commit/SC failure screens at `/256`, malformed SC version and short
+  frames at `/256` and `/1024`, and `ctEqual` (`docs/17-side-channel.md`). The
+  largest real `abs(t)` across the six r3 runs was 4.08 (pure human
+  `seal-256h`), below the 4.5 screening threshold; an earlier r2 wasm human
+  `open-fail-1024` cell was borderline (`t = -4.76`) and did not reproduce in
+  the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`). They are
+  not a proof: cache timing is untested, other failure positions, arbitrary
+  malformed inputs, validation errors and masked implementations are untimed,
+  the JavaScript runs were not affinity-pinned, other CPUs and engines are
+  untested, AES-NI is assumed data-independent rather than tested, and the
+  pure-JS `hash`/`xof` paths still default to the table path. Best-effort
+  zeroization and scratch cleanup exist across tiers but are not an
   exhaustive-erasure guarantee (`docs/17-side-channel.md` section 9).
 - **External review.** None.
 

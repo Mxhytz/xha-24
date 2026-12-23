@@ -30,20 +30,22 @@ other WebAssembly engines or failed-authentication paths.
   other JIT versions, and they are not a substitute for a review of generated
   machine code.
 - The public API measurements in section 4.2 cover all four profiles for
-  `permuteCT`, `seal` and `open`, plus SIV, commit and SC seal/open at `/256`,
-  and `open-fail-{256,1024}` comparing a tag flipped at the first versus last
-  tag byte. SIV, commit and SC at `/256-H`, `/512` and `/1024`, malformed
-  frames, validation errors and other failure paths are not separately timed.
+  `permuteCT`, `seal`, `open`, SIV, commit and SC seal/open, and
+  `open-fail-{256,256h,512,1024}` comparing a tag flipped at the first versus
+  last tag byte. Failure screens cover the SIV tag, committing-profile
+  commitment and SC commitment at `/256`, and malformed version and short SC
+  frames at `/256` and `/1024`. Other tag and commitment positions, arbitrary
+  validation errors and other failure paths are not separately timed.
 - No claim is made about other CPUs, compilers, operating systems, SMT
   siblings, frequency scaling, interrupts or virtualisation.
 - A passing result does not clear the table path and does not make the keyed
   path safe to deploy. The table path is still indexed by secret state.
 - AES-NI is assumed to be data-independent. This harness measures the code
   around the AES instructions, not the internal timing of those instructions.
-- Error behaviour is not claimed constant-time. The `open-fail-*` workloads
-  time two failing tag positions only, and both return `null`; frame checks,
-  invalid-input validation, commitment failure and other error paths are
-  outside the timed workloads.
+- Error behaviour is not claimed constant-time. The `open-fail-*`, `*-fail-*`
+  and `malformed-*` workloads each compare two failing inputs and both classes
+  must return `null`; other tag and commitment positions, arbitrary validation
+  errors and other error paths are outside the timed workloads.
 - Zeroization and scratch cleanup are best-effort source-level measures
   (section 9), not an exhaustive-erasure guarantee. Registers, compiler
   temporaries, allocator metadata/copies, JavaScript and WebAssembly engine
@@ -124,16 +126,27 @@ control reports a leak.
 | `permute-keyed`, `permute-keyed-{256h,512,1024}` | fixed state | random state | `api.permuteCT(state, cols, rounds)` at that profile |
 | `seal-{256,256h,512,1024}` | fixed key, nonce, 16-byte AD and 64-byte message | random key, nonce, AD and message | `api.seal(profile, ...)`, including wrapper, dispatch, copying and output allocation |
 | `open-{256,256h,512,1024}` | fixed valid sealed input | random valid sealed input | `api.open(profile, ...)` on the same public wrapper |
-| `open-fail-256`, `open-fail-1024` | valid ciphertext with first tag byte flipped | same ciphertext with last tag byte flipped | `api.open(profile, ...)`, both classes returning `null` |
-| `siv-seal-256`, `siv-open-256`, `commit-seal-256`, `commit-open-256`, `sc-seal-256`, `sc-open-256` | fixed inputs | random inputs | the other public keyed modes at `/256` |
+| `open-fail-{256,256h,512,1024}` | valid ciphertext with first tag byte flipped | same ciphertext with last tag byte flipped | `api.open(profile, ...)`, both classes returning `null` |
+| `siv-seal-*`, `siv-open-*`, `commit-seal-*`, `commit-open-*`, `sc-seal-*`, `sc-open-*` | fixed inputs | random inputs | the other public keyed modes at each of the four profiles |
+| `siv-fail-256`, `commit-fail-256`, `sc-commit-fail-256` | sealed output with first SIV-tag or commitment byte flipped | same output with last SIV-tag or commitment byte flipped | `api.sivOpen`, `api.commitOpen`, `api.scOpen` at `/256`, both classes returning `null` |
+| `malformed-version-{256,1024}` | same-length SC frame with version byte `0x00` | random frame with version byte `0xff` | `api.scOpen(profile, ...)`, version rejection, both classes returning `null` |
+| `malformed-short-{256,1024}` | fixed bytes at length `4 * cols` | random bytes at the same length | `api.scOpen(profile, ...)`, minimum-length rejection, both classes returning `null` |
 | `ct-eq` | equal 32-byte tags | tags differing in one bit | `api.ctEqual(a, tag)`, 100 calls per sample |
 
 The `/256` permutation workload keeps its original `permute-keyed` name; the
 other suffixes encode the profile. `open-fail-*` uses one fixed sealed input
-(with a known one-byte tag mutation position) and flips either the first or the
-last tag byte, leaving ciphertext and every other byte identical. It screens
-failure handling for a position-dependent path; it does not cover commitment
-verification failure, malformed frames or arbitrary tag positions.
+with a tag mutation at the first versus the last tag byte, leaving ciphertext
+and every other byte identical. `siv-fail-256`, `commit-fail-256` and
+`sc-commit-fail-256` flip the first versus the last byte of the SIV tag, the
+committing-profile commitment and the SC commitment, respectively.
+`malformed-version-*` compares a fixed frame with version byte `0x00` and a
+random frame with version byte `0xff` at the same length.
+`malformed-short-*` compares fixed and random bytes at length `4 * cols`, one
+byte below the `1 + 4 * cols` minimum SC frame length. Every rejection workload
+returns `null` in both classes and the constructor checks both before timing.
+These workloads screen the public wrapper's rejection paths for
+position-dependent timing; they do not cover all error positions or establish
+constant-time error handling.
 
 The `r2` JSON schema adds a top-level `profiles` array of
 `{"profile", "cols", "rounds"}` objects for `/256` (32 / 24), `/256-H`
@@ -171,7 +184,7 @@ the input model, not a variable-length timing test.
 | Rust compiler | rustc 1.100.1 (20ddd0171 2026-11-25) |
 | Rust build | release, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"` |
 | Rust runs | 20,000 samples, 2,000 warm-up, 1% trim, seed `0x9e3779b97f4a7c15` |
-| JavaScript runs | 20,000 samples, 5,000 warm-up, 1% trim, seed `0x9e3779b9`; r2 covers 23 workloads across four profiles and `/256` modes |
+| JavaScript runs | 20,000 samples, 5,000 warm-up, 1% trim, seed `0x9e3779b9`; r3 covers 50 workloads (2 controls and 48 real) across four profiles, SIV/commit/SC at all profiles, failure and malformed-frame screens |
 | Affinity | Rust r4 runs pinned to CPU 0; JavaScript runs not affinity-pinned |
 | WebAssembly module | deterministic SIMD128 build, 104,531 bytes, no imports |
 
@@ -179,7 +192,8 @@ The machine was not otherwise idle. The laptop is a dual-core mobile part with
 shared thermal and power limits, so run-to-run variation is expected and is
 visible in the results. The JavaScript runs and earlier Rust runs share the
 same host; the JSON and human artifacts were recorded as separate runs, not as
-two views of one run. The r2 JavaScript artifacts are dated 2026-12-22.
+two views of one run. The r3 JavaScript artifacts are dated 2026-12-23; the
+r2 artifacts are dated 2026-12-22.
 
 ## 4. Results
 
@@ -222,9 +236,103 @@ and were pinned to CPU 0.
   harness is needed to test the attack it is exposed to.
 - The tag comparison stays below `abs(t) = 1.4` in both runs.
 
-### 4.2 JavaScript public API runs, 2026-12-22 (r2)
+### 4.2 JavaScript public API runs, 2026-12-23 (r3)
 
-The expanded harness covers 23 workloads: the two controls, keyed permutation
+The r3 harness covers 50 workloads: the two controls, keyed permutation at all
+four profiles, seal and open at all four profiles, first-versus-last tag
+failure at all four profiles, SIV, commit and SC seal/open at all four
+profiles, first-versus-last SIV-tag, commitment and SC-commitment failure at
+`/256`, malformed SC version and short-frame rejection at `/256` and `/1024`,
+and `ct-eq`. Each tier has a human artifact (`*-r3.txt`) and a JSON artifact
+(`*-r3.json`) from separate full runs with 20,000 samples and 5,000 warm-up
+samples. The native tier used the addon, the wasm tier used
+`XHA24_NO_NATIVE=1`, and the pure tier used `XHA24_NO_ACCEL=1`.
+
+Each cell below is `t` for the human run (A) followed by `t` for the JSON run
+(B). Every real workload in all six runs is `no evidence`; the two controls
+are included for reference.
+
+| Workload | `cols` / rounds | native A / B | wasm A / B | pure A / B |
+|---|---:|---:|---:|---:|
+| `control-constant` | n/a | -0.77 / -0.02 | 0.03 / 2.89 | 0.11 / 1.89 |
+| `control-leaky` | n/a | **-198.15 / -200.43** | **-235.26 / -221.57** | **-218.03 / -251.18** |
+| `permute-keyed` | 32 / 24 | 0.97 / -1.45 | 0.55 / -0.28 | 0.27 / 1.42 |
+| `permute-keyed-256h` | 32 / 48 | -1.01 / -0.43 | -0.48 / 2.12 | 1.26 / -1.03 |
+| `permute-keyed-512` | 64 / 48 | -0.68 / 0.16 | 0.02 / -0.09 | -0.48 / -0.37 |
+| `permute-keyed-1024` | 128 / 96 | -0.12 / -2.40 | -2.08 / 0.25 | -0.24 / -0.63 |
+| `seal-256` | 32 / 24 | 0.94 / 0.54 | -0.32 / -1.42 | 0.10 / 0.23 |
+| `open-256` | 32 / 24 | 0.48 / -1.72 | 0.61 / -0.83 | -1.74 / 0.74 |
+| `seal-256h` | 32 / 48 | 2.54 / -2.27 | -0.22 / -3.02 | -4.08 / -1.48 |
+| `open-256h` | 32 / 48 | 0.88 / 1.06 | -0.86 / 1.57 | 0.76 / 1.31 |
+| `seal-512` | 64 / 48 | 2.08 / -0.83 | -1.82 / 0.33 | -2.96 / 3.59 |
+| `open-512` | 64 / 48 | 0.79 / -1.89 | 0.95 / 1.15 | 3.29 / 1.97 |
+| `seal-1024` | 128 / 96 | 0.48 / -0.28 | -1.22 / -0.31 | -1.11 / -1.98 |
+| `open-1024` | 128 / 96 | 0.33 / 1.65 | -1.52 / -0.69 | 1.31 / -1.82 |
+| `open-fail-256` | 32 / 24 | -1.44 / -1.76 | 1.12 / 0.89 | 1.03 / -0.49 |
+| `open-fail-256h` | 32 / 48 | -0.24 / -0.41 | -0.05 / 0.45 | -0.06 / -1.34 |
+| `open-fail-512` | 64 / 48 | 0.45 / 1.06 | 1.12 / -2.46 | 1.19 / 1.00 |
+| `open-fail-1024` | 128 / 96 | 1.39 / 0.78 | -1.79 / 1.33 | 0.03 / -0.18 |
+| `siv-seal-256` | 32 / 24 | 0.83 / -0.35 | -1.14 / -0.28 | -0.33 / 0.61 |
+| `siv-open-256` | 32 / 24 | -1.22 / -0.46 | -0.89 / -0.36 | 0.39 / 0.02 |
+| `commit-seal-256` | 32 / 24 | 1.44 / 2.71 | -1.39 / -0.46 | -0.67 / -0.31 |
+| `commit-open-256` | 32 / 24 | 1.07 / 1.82 | 0.64 / 0.45 | 0.08 / 0.84 |
+| `sc-seal-256` | 32 / 24 | 0.11 / -0.98 | -0.36 / -0.49 | 1.43 / -1.07 |
+| `sc-open-256` | 32 / 24 | -1.52 / 0.08 | 0.84 / -0.87 | -0.12 / -0.51 |
+| `siv-seal-256h` | 32 / 48 | 0.04 / -2.09 | 1.54 / -0.65 | 0.39 / -0.78 |
+| `siv-open-256h` | 32 / 48 | -1.16 / -0.30 | 1.09 / 1.46 | -3.51 / -1.26 |
+| `commit-seal-256h` | 32 / 48 | -0.46 / 0.40 | 0.61 / -1.00 | 0.35 / 1.28 |
+| `commit-open-256h` | 32 / 48 | 0.09 / 0.97 | -1.01 / 0.45 | 2.31 / -1.07 |
+| `sc-seal-256h` | 32 / 48 | -0.17 / 0.79 | 0.05 / -0.59 | -0.90 / 1.02 |
+| `sc-open-256h` | 32 / 48 | 0.03 / -0.20 | -0.94 / 0.21 | 0.88 / -0.03 |
+| `siv-seal-512` | 64 / 48 | 1.18 / -1.04 | 2.54 / 0.74 | 0.26 / -0.76 |
+| `siv-open-512` | 64 / 48 | 2.74 / 0.90 | -0.51 / -0.22 | -2.22 / 0.77 |
+| `commit-seal-512` | 64 / 48 | 0.15 / -1.68 | 1.64 / 0.55 | -1.23 / -0.64 |
+| `commit-open-512` | 64 / 48 | -0.93 / -0.68 | -1.77 / -2.15 | 0.13 / 2.80 |
+| `sc-seal-512` | 64 / 48 | 3.34 / 1.05 | -0.56 / -0.77 | -0.96 / -0.49 |
+| `sc-open-512` | 64 / 48 | -1.22 / 0.45 | 0.21 / 0.12 | -0.11 / -0.72 |
+| `siv-seal-1024` | 128 / 96 | 0.89 / -3.35 | -0.52 / -2.52 | 0.97 / -0.86 |
+| `siv-open-1024` | 128 / 96 | 0.67 / 1.04 | -0.29 / -0.00 | -1.22 / -0.78 |
+| `commit-seal-1024` | 128 / 96 | 1.30 / 0.47 | 0.15 / -1.20 | -0.32 / -0.79 |
+| `commit-open-1024` | 128 / 96 | -0.89 / -0.04 | 1.62 / -1.23 | 1.33 / 0.91 |
+| `sc-seal-1024` | 128 / 96 | 2.26 / 0.04 | -0.07 / 2.28 | 0.08 / -0.64 |
+| `sc-open-1024` | 128 / 96 | -0.14 / -0.08 | -1.88 / 0.44 | -1.12 / -0.27 |
+| `siv-fail-256` | 32 / 24 | -1.50 / -0.56 | 0.48 / -0.52 | 0.80 / -0.64 |
+| `commit-fail-256` | 32 / 24 | -0.97 / 1.17 | 1.40 / -2.63 | -1.99 / -0.24 |
+| `sc-commit-fail-256` | 32 / 24 | -1.10 / 0.35 | -0.35 / -0.32 | 0.28 / 0.71 |
+| `malformed-version-256` | 32 / 24 | -1.81 / -1.05 | -0.75 / -0.63 | -0.04 / 0.28 |
+| `malformed-version-1024` | 128 / 96 | -0.97 / -0.57 | 2.37 / -1.07 | -1.16 / 0.35 |
+| `malformed-short-256` | 32 / 24 | 1.43 / -1.31 | -1.33 / 0.76 | -0.20 / 0.68 |
+| `malformed-short-1024` | 128 / 96 | 1.00 / 1.89 | 1.00 / 0.05 | 1.16 / -0.70 |
+| `ct-eq` | n/a | 0.14 / -0.45 | 0.00 / -1.27 | -0.50 / -0.23 |
+
+- The positive control is detected in all six runs; its smallest `abs(t)` is
+  198.15 in the native human run. The negative control stays below
+  `abs(t) = 2.89` across all six runs.
+- No real workload in any run reaches the `LEAK` or `suspicious` threshold.
+  The largest real `abs(t)` is 3.35 on native `siv-seal-1024`, 3.02 on wasm
+  `seal-256h` and 3.59 on pure `seal-512` in the JSON runs; in the human runs
+  the maxima are 3.34 on native `sc-seal-512`, 2.54 on wasm `siv-seal-512`
+  and 4.08 on pure `seal-256h`.
+- All 48 non-control workloads report no evidence in both runs of every tier.
+  Every rejection workload (`open-fail-*`, `*-fail-256` and `malformed-*`)
+  returns `null` in both classes; those screens compare two failing inputs and
+  do not test success-versus-failure timing. The `open-fail-1024` cell that was
+  borderline in the r2 human wasm run (`t = -4.76`) is `-1.79` human and `1.33`
+  JSON here.
+- The three tiers show the expected ordering in absolute time. In the JSON
+  runs native `permute-keyed` is 602.6 ns, `seal-256` 3.11 us and `open-1024`
+  17.6 us; wasm `/256` `permute-keyed` is 3.73 us and `/1024` 47.6 us; pure
+  `/256` is 9.23 us, `seal-256` 40.6 us and `open-1024` 543 us. Absolute means
+  drift between runs with shared-host load; the class comparison within a run
+  is the statistic.
+- The wasm and native tiers include N-API or WebAssembly engine and JIT timing.
+  The pure tier includes the complete JavaScript table-free path, wrapper,
+  copying and allocation. The same caveats about engine internals, host load,
+  other CPUs and engines, and absence of a cache or power test remain.
+
+### 4.2.1 Historical JavaScript public API runs, 2026-12-22 (r2)
+
+The r2 harness covered 23 workloads: the two controls, keyed permutation
 at all four profiles, seal and open at all four profiles, first-versus-last tag
 failure at `/256` and `/1024`, SIV, commit and SC seal/open at `/256`, and
 `ct-eq`. Each tier has a human artifact (`*-r2.txt`) and a JSON artifact
@@ -293,7 +401,7 @@ Each cell below is `t` for the human run (A) followed by `t` for the JSON run
   copying and allocation. The same caveats about engine internals, host load,
   other CPUs and engines, and absence of a cache or power test remain.
 
-### 4.2.1 Historical JavaScript public API runs, 2026-12-21 (r1)
+### 4.2.2 Historical JavaScript public API runs, 2026-12-21 (r1)
 
 The earlier harness covered only `/256` `permuteCT`, `seal` and `ctEqual`. Each
 tier has a human artifact and a JSON artifact from separate full runs with
@@ -453,13 +561,14 @@ Remaining untimed or out-of-scope areas are:
 - cache-timing attacks against the table path, and any power or fault attack;
 - other CPUs, operating systems, Node versions, V8 engines and WebAssembly
   engines, and CPUs without AES-NI;
-- SIV, commit and SC at `/256-H`, `/512` and `/1024`, and public API modes
-  beyond those listed in section 3.2 (`permuteCT`, `seal` and `open` at all
-  four profiles, SIV/commit/SC at `/256`, `open-fail` at `/256` and `/1024`,
-  and `ctEqual`);
-- failed-commitment, invalid-frame, malformed-input, length-validation and
-  other error paths beyond the two `open-fail-*` tag positions, which can
-  branch or return early on observable error conditions;
+- public API modes and inputs beyond those listed in section 3.2
+  (`permuteCT`, `seal`, `open`, SIV, commit and SC seal/open at all four
+  profiles, `open-fail` at all four profiles, SIV/commit/SC failure screens at
+  `/256`, malformed SC version and short frames at `/256` and `/1024`, and
+  `ctEqual`);
+- other tag and commitment positions, arbitrary validation errors, other error
+  paths and failure positions beyond those screens, which can branch or return
+  early on observable error conditions;
 - residual secret copies outside the buffers explicitly wiped in section 9
   (compiler temporaries, registers, allocator copies, engine internals and
   caller-owned inputs);
@@ -472,13 +581,16 @@ The useful statement is narrow:
 > On this machine, with these builds and this input model, fixed-versus-random
 > timing tests with positive controls found no class-dependent timing in the
 > Rust keyed permutation at 32, 64 and 128 columns, in the direct plane paths at
-> 32, 64 and 128 columns, in the tag comparison, or in the 23 JavaScript
+> 32, 64 and 128 columns, in the tag comparison, or in the 50 JavaScript
 > public-API workloads on the native, WebAssembly and pure tiers at 20,000
-> samples. The JavaScript workloads cover the controls, `permuteCT`, `seal` and
-> `open` at all four profiles, `open-fail` first-versus-last tag byte at `/256`
-> and `/1024`, SIV, commit and SC at `/256`, and `ctEqual`. The one borderline
-> wasm human `open-fail-1024` result (`t = -4.76`) did not reproduce in the
-> JSON run (`t = 1.25`) or a 60,000-sample targeted repeat (`t = -1.88`).
+> samples. The JavaScript workloads cover the controls, `permuteCT`, `seal`,
+> `open`, SIV, commit and SC seal/open at all four profiles, first-versus-last
+> tag failure at all four profiles, first-versus-last SIV-tag, commitment and
+> SC-commitment failure at `/256`, malformed SC version and short frames at
+> `/256` and `/1024`, and `ctEqual`. The earlier r2 run's one borderline wasm
+> human `open-fail-1024` cell (`t = -4.76`) did not reproduce in its JSON run
+> (`1.25`) or a 60,000-sample targeted repeat (`-1.88`); r3 repeated
+> `open-fail-1024` on all tiers with no evidence.
 
 That does not establish constant-time execution. Reasons include:
 
@@ -487,13 +599,14 @@ That does not establish constant-time execution. Reasons include:
   that needs a particular structure, key, nonce, message length or failure
   position.
 - **The public API coverage is still partial.** The JavaScript tiers are timed
-  at all four profiles for `permuteCT`, `seal`, `open` and `ctEqual`, at `/256`
-  for SIV, commit and SC, and at `/256-H`, `/512` and `/1024` only for the
-  first three operations plus `/256`/`/1024` `open-fail`. Wider SIV, commit and
-  SC calls, malformed frames, validation errors and commitment-failure paths
-  are not separately timed. The underlying Rust plane code is timed at 64 and
-  128 columns, but wider whole-message Rust SIV, commit and SC operations are
-  not.
+  at all four profiles for `permuteCT`, `seal`, `open`, SIV, commit and SC
+  seal/open and `ctEqual`, and for first-versus-last tag failure; failure
+  screens cover the SIV tag, commitment and SC commitment at `/256` and
+  malformed SC version and short frames at `/256` and `/1024`. Other failure
+  positions, arbitrary malformed inputs, validation errors and
+  commitment-failure paths are not separately timed. The underlying Rust plane
+  code is timed at 64 and 128 columns, but wider whole-message Rust SIV,
+  commit and SC operations are not.
 - **The WebAssembly tier runs in another engine.** It has no AES-NI path, uses
   SIMD128 plane-resident code inside Node's WebAssembly engine and JIT, falls
   back to pure JavaScript on engines without SIMD128, and wipes the used
@@ -508,11 +621,14 @@ That does not establish constant-time execution. Reasons include:
 - **The environment is not controlled.** SMT, interrupts, turbo, thermal
   throttling and other processes remain. The JavaScript runs were not
   affinity-pinned, and the shared host produced large run-to-run shifts in
-  absolute means. One of the 126 real-workload cells across the r2 human and
-  JSON runs crossed the screening threshold and did not reproduce; with 23
-  workloads per run and no multiplicity adjustment, an occasional borderline
-  t-value is expected from noise as well as from a real small effect, so neither
-  a single passing run nor a single borderline run settles the question.
+  absolute means. Across the six r3 runs (50 workloads each, 48 real) no real
+  workload crossed the 4.5 screening threshold; the largest was pure human
+  `seal-256h` at `t = -4.08`. In r2 one of 126 real-workload cells across the
+  human and JSON runs crossed the threshold and did not reproduce. With 48
+  real workloads per run and no multiplicity adjustment, an occasional
+  borderline t-value is expected from noise as well as from a real small
+  effect, so neither a single passing run nor a single borderline run settles
+  the question.
 - **The table path needs a different instrument.** A cache attack depends on
   eviction sets and access patterns, not only on whether the whole permutation
   is faster for one class. The null result on `permute-table` must not be read
@@ -536,13 +652,14 @@ That does not establish constant-time execution. Reasons include:
 - Results cover one machine and one compiler/engine set per tier. Other
   microarchitectures, CPUs without SMT or AES-NI, other compilers, JavaScript
   engines and WebAssembly runtimes are untested.
-- Public API timing covers `permuteCT`, `seal`, `open` and `ctEqual` at all
-  four profiles, SIV, commit and SC at `/256`, and first-versus-last tag
-  failure at `/256` and `/1024`; wider SIV/commit/SC profiles, malformed frames,
-  validation errors, other failure positions and masked implementations are
-  untimed. One of 126 real-workload cells was borderline in one run and did not
-  reproduce in two follow-ups; a larger pre-registered sample or repeated
-  interleaved runs would be needed to resolve small effects.
+- Public API timing covers `permuteCT`, `seal`, `open`, SIV, commit and SC
+  seal/open at all four profiles, `open-fail-*` at all four profiles,
+  SIV/commit/SC failure screens at `/256`, malformed SC version and short
+  frames at `/256` and `/1024`, and `ctEqual`; other failure positions,
+  arbitrary malformed inputs, validation errors and masked implementations are
+  untimed. The largest r3 real-workload `abs(t)` was 4.08 (pure human
+  `seal-256h`, below the 4.5 threshold); a larger pre-registered sample or
+  repeated interleaved runs would be needed to resolve small effects.
 - The thresholds are screening heuristics with no pre-registered sample size,
   stopping rule or stated false-positive rate, and the runs are not paired or
   blocked against shared-host drift and autocorrelation.
@@ -555,11 +672,15 @@ $ npm run timing -- --samples 20000 --warmup 2000 --label "machine description"
 $ npm run timing -- --samples 20000 --warmup 2000 --json
 $ npm run timing -- --only permute-keyed-512 --samples 20000
 $ npm run timing:js:smoke
-$ npm run timing:js -- --samples 20000 --warmup 5000 --label native-r2
-$ XHA24_NO_NATIVE=1 npm run timing:js -- --samples 20000 --warmup 5000 --label wasm-r2
-$ XHA24_NO_ACCEL=1 npm run timing:js -- --samples 20000 --warmup 5000 --label pure-r2
+$ npm run timing:js -- --samples 20000 --warmup 5000 --label native-r3
+$ XHA24_NO_NATIVE=1 npm run timing:js -- --samples 20000 --warmup 5000 --label wasm-r3
+$ XHA24_NO_ACCEL=1 npm run timing:js -- --samples 20000 --warmup 5000 --label pure-r3
 $ XHA24_NO_NATIVE=1 npm run timing:js -- --samples 60000 --warmup 10000 --only open-fail-1024 --label wasm-open-fail-1024-r2 --json
 ```
+
+The r3 commands were each run once for human output and once with `--json`,
+producing the six `r3` artifacts below. The targeted `wasm-open-fail-1024-r2`
+repeat was the r2 follow-up.
 
 On Windows PowerShell 5.1, setting `XHA24_NO_NATIVE=1` or `XHA24_NO_ACCEL=1`
 before the command selects the tier; redirecting output with `>` writes
@@ -570,19 +691,25 @@ Raw artifacts from the runs above are repository-only:
 
 - `analysis/timing-r4.txt`: Rust human output, all-width run A (2026-12-21).
 - `analysis/timing-r4.json`: Rust JSON output, all-width run B (2026-12-21).
-- `analysis/timing-js-native-r2.txt`: native-tier human output, 23 workloads (2026-12-22).
-- `analysis/timing-js-native-r2.json`: native-tier JSON output (2026-12-22).
-- `analysis/timing-js-wasm-r2.txt`: WebAssembly-tier human output (2026-12-22).
-- `analysis/timing-js-wasm-r2.json`: WebAssembly-tier JSON output (2026-12-22).
+- `analysis/timing-js-native-r3.txt`: native-tier human output, 50 workloads (2026-12-23).
+- `analysis/timing-js-native-r3.json`: native-tier JSON output, 50 workloads (2026-12-23).
+- `analysis/timing-js-wasm-r3.txt`: WebAssembly-tier human output, 50 workloads (2026-12-23).
+- `analysis/timing-js-wasm-r3.json`: WebAssembly-tier JSON output, 50 workloads (2026-12-23).
+- `analysis/timing-js-pure-r3.txt`: pure-JavaScript human output, 50 workloads (2026-12-23).
+- `analysis/timing-js-pure-r3.json`: pure-JavaScript JSON output, 50 workloads (2026-12-23).
+- `analysis/timing-js-native-r2.txt`: historical native-tier human output, 23 workloads (2026-12-22).
+- `analysis/timing-js-native-r2.json`: historical native-tier JSON output, 23 workloads (2026-12-22).
+- `analysis/timing-js-wasm-r2.txt`: historical WebAssembly-tier human output, 23 workloads (2026-12-22).
+- `analysis/timing-js-wasm-r2.json`: historical WebAssembly-tier JSON output, 23 workloads (2026-12-22).
 - `analysis/timing-js-wasm-open-fail-1024-r2.json`: targeted wasm 60,000-sample repeat of `open-fail-1024` (2026-12-22).
-- `analysis/timing-js-pure-r2.txt`: pure-JavaScript human output (2026-12-22).
-- `analysis/timing-js-pure-r2.json`: pure-JavaScript JSON output (2026-12-22).
-- `analysis/timing-js-native-r1.txt`: native-tier human output (2026-12-21).
-- `analysis/timing-js-native-r1.json`: native-tier JSON output (2026-12-21).
-- `analysis/timing-js-wasm-r1.txt`: WebAssembly-tier human output (2026-12-21).
-- `analysis/timing-js-wasm-r1.json`: WebAssembly-tier JSON output (2026-12-21).
-- `analysis/timing-js-pure-r1.txt`: pure-JavaScript human output (2026-12-21).
-- `analysis/timing-js-pure-r1.json`: pure-JavaScript JSON output (2026-12-21).
+- `analysis/timing-js-pure-r2.txt`: historical pure-JavaScript human output, 23 workloads (2026-12-22).
+- `analysis/timing-js-pure-r2.json`: historical pure-JavaScript JSON output, 23 workloads (2026-12-22).
+- `analysis/timing-js-native-r1.txt`: historical native-tier human output (2026-12-21).
+- `analysis/timing-js-native-r1.json`: historical native-tier JSON output (2026-12-21).
+- `analysis/timing-js-wasm-r1.txt`: historical WebAssembly-tier human output (2026-12-21).
+- `analysis/timing-js-wasm-r1.json`: historical WebAssembly-tier JSON output (2026-12-21).
+- `analysis/timing-js-pure-r1.txt`: historical pure-JavaScript human output (2026-12-21).
+- `analysis/timing-js-pure-r1.json`: historical pure-JavaScript JSON output (2026-12-21).
 - `analysis/timing-r3.txt`: Rust human output, `/256` AES-NI run A (2026-12-17).
 - `analysis/timing-r3.json`: Rust JSON output, `/256` AES-NI run B (2026-12-17).
 - `analysis/timing-r2.txt`: Rust human output, plane-path run A (2026-12-15).
@@ -609,7 +736,9 @@ Raw artifacts from the runs above are repository-only:
 
 The timing harness is not a per-push CI gate. Timing measurements are noisy and
 a failing threshold on a shared runner would be a false alarm; run the smoke
-test manually or on a dedicated machine when the implementation changes.
+test manually or on a dedicated machine when the implementation changes. CI
+runs the deterministic consistency checks (`npm run spec:check`,
+`npm run conformance`, `npm run spec:bundle:check`), not the timing harness.
 
 ## 9. Zeroization and scratch cleanup
 

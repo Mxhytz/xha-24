@@ -222,9 +222,9 @@ byte growing from 1 to 4 to 16 and reaching the whole state at round 12 for
 | Algebraic degree of a 10-bit restriction | Max degree 10 by round 4/5/9 at 32/64/128 columns; lower bound on sampled bits |
 | Clustering budget | 180 active S-boxes give 1080 trail bits; 2^568 same-support trails would be needed to reach 2^-512, 2^824 to reach 2^-256. Existence unproven |
 | Table-free S-box and permutation | Default for keyed modes; Rust and the optional JS addon use AES-NI at 32, 64 and 128 columns on supporting CPUs, with plane-resident bitsliced fallbacks at every width in Rust and the WebAssembly tier, and table-free JS paths in pure JS; byte-for-byte equal to the table path; no secret-indexed lookup in the source |
-| Fixed-versus-random timing of the Rust and JavaScript tiers | Measured at 20,000 samples on one machine with positive controls. Rust all-width r4: positive controls `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`. JavaScript r2, 23 workloads on native, wasm and pure tiers (controls, `permuteCT`, `seal`, `open` at all four profiles, `/256` SIV/commit/SC, `open-fail` first-vs-last tag byte at `/256` and `/1024`, `ctEqual`): all JSON cells `no evidence`, positive controls `>= 197.07`; one wasm human `open-fail-1024` cell `t = -4.76` did not reproduce (`1.25` JSON, `-1.88` targeted 60,000-sample repeat). Not a constant-time proof; see `docs/17-side-channel.md` |
+| Fixed-versus-random timing of the Rust and JavaScript tiers | Measured at 20,000 samples on one machine with positive controls. Rust all-width r4: positive controls `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`. JavaScript r3, 50 workloads (2 controls and 48 real) on native, wasm and pure tiers (controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, `ctEqual`): all 48 real workloads `no evidence` in all six runs, positive controls `abs(t) = 198.15` to `251.18`, negative control at most `2.89`, largest real `abs(t) = 4.08` (pure human `seal-256h`; JSON maxima 3.35 native, 3.02 wasm, 3.59 pure). An earlier 23-workload r2 wasm human `open-fail-1024` cell (`t = -4.76`) did not reproduce (`1.25` JSON, `-1.88` targeted 60,000-sample repeat); r3 repeated it with no evidence (`-1.79` human, `1.33` JSON). Not a constant-time proof; see `docs/17-side-channel.md` |
 | Best-effort zeroization and scratch cleanup | Volatile wipes in Rust, built-in sink wipe-on-failure, native output guard, zeroed wasm allocations and deallocation/failure wipes, wasm adapter `finally` scratch wipes, pure-JS scratch/temp/failed-plaintext wipes. Not an exhaustive-erasure guarantee; see `docs/17-side-channel.md` section 9 |
-| Non-normative conformance candidate and specification bundle | `npm run conformance` checks the frozen manifest, KAT schema, Rust vector mix, re-derived splitmix64 round constants and all 48 operation vectors (72 vector checks); `npm run spec:bundle:check` verifies the deterministic `xha-24-spec-bundle/1` artifact in the package (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`). Internal consistency and packaging only; not a standard, independent test or review; see `docs/19-conformance-candidate.md` |
+| Non-normative conformance candidate and specification bundle | `npm run spec:check` recomputes the freeze-candidate SHA-256 manifest; `npm run conformance` checks the frozen manifest, KAT schema, Rust vector mix, re-derived splitmix64 round constants and all 48 operation vectors (72 vector checks); `npm run spec:bundle:check` verifies the deterministic `xha-24-spec-bundle/1` artifact in the package (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`). CI and `npm run verify` run the manifest check, and CI also runs the conformance and bundle checks, as internal consistency gates. Not a standard, independent test or review; see `docs/19-conformance-candidate.md` |
 | Integral margin over the frontier death | One-byte: 12.0 rounds at `/256`, 25.33 at `/512`, 52.0 at `/1024` (2.00x, 2.12x, 2.18x). Three-byte at `cols = 32`: 14-round frontier, so 10.0 rounds (1.71x) at `/256` and 34 (3.43x) at `/256-H`. The frontier model is empirical |
 | Even-split boomerang budget | 2^824 same-support quartets at `/256`, 2^1904 at `/256-H`, 2^1544 at `/512`, 2^3344 at `/1024` to reach 2^-256. Arithmetic on single-trail pairs; clusters and asymmetric splits open |
 | IND-CCA and INT-CTXT for the duplex | Reduction sketch, conditional on an ideal permutation |
@@ -346,6 +346,7 @@ $ npm run check         # repository hygiene: em dashes and document references
 $ npm run spec:check    # recompute the spec freeze candidate's SHA-256 manifest
 $ npm run conformance   # non-normative conformance candidate: manifest, schema, constants, 72 vector checks
 $ npm run spec:bundle:check # verify the deterministic spec/vector bundle bytes
+$ npm run verify        # full local sequence: tests, evidence, consistency gates, cross-checks
 $ npm run kat           # regenerate tests/kat.json
 $ npm run attacks       # mode-level attack checks only
 $ npm run research      # dual-lane research prototype tests
@@ -372,6 +373,12 @@ $ npm run timing        # Rust fixed-versus-random timing run (20,000 samples, a
 $ npm run timing:js:smoke  # JavaScript timing harness self-test
 $ npm run timing:js        # JavaScript public-API timing; set XHA24_NO_NATIVE=1 or XHA24_NO_ACCEL=1 for wasm or pure
 ```
+
+`npm run verify` includes `spec:check`, the conformance runner and the bundle
+check as internal consistency gates. The JavaScript and Windows CI jobs and the
+publish workflow run `spec:check`, `conformance` and `spec:bundle:check` as
+consistency gates (the publish workflow runs them before publishing); none of
+these makes the candidate normative or replaces independent review.
 
 Contributions follow `CONTRIBUTING.md`. Security reports follow `SECURITY.md`.
 

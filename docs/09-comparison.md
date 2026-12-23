@@ -266,27 +266,30 @@ harness to the keyed and direct plane paths at 32, 64 and 128 columns, the
 samples reported positive controls at `|t| = 246.38` and `334.54`, the largest
 real `|t| = 2.66`, and no workload above the screening threshold
 (`analysis/timing-r4.txt`, `analysis/timing-r4.json`). The expanded JavaScript
-public-API harness covers 23 workloads on the native, WebAssembly and pure
-tiers (controls, `permuteCT`, `seal` and `open` at all four profiles,
-`open-fail` first-versus-last tag byte at `/256` and `/1024`, SIV/commit/SC at
-`/256`, and `ctEqual`): the six r2 runs at 20,000 samples found no
-class-dependent timing in any JSON real workload, with positive controls from
-197.07 to 411.90, negative control below 1.17, and largest real JSON `|t|`
-2.73 native, 1.94 wasm and 1.92 pure. One wasm human `open-fail-1024` cell was
-borderline at `t = -4.76` and did not reproduce in the JSON run (`1.25`) or a
-targeted 60,000-sample repeat (`analysis/timing-js-wasm-open-fail-1024-r2.json`,
-`t = -1.88`) (`analysis/timing-js-native-r2.*`, `analysis/timing-js-wasm-r2.*`,
-`analysis/timing-js-pure-r2.*`). The earlier r1 run covered only the `/256`
-tiers and recorded positive controls from 127.07 to 411.90 and largest real
-`|t| = 2.47` (`analysis/timing-js-*-r1.*`).
+public-API harness covers 50 workloads (2 controls and 48 real) on the native,
+WebAssembly and pure tiers (controls, `permuteCT`, `seal`, `open`, SIV/commit/SC
+seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens
+at `/256`, malformed SC version and short frames at `/256` and `/1024`, and
+`ctEqual`): the six r3 runs at 20,000 samples found no class-dependent timing
+in any real workload, with positive controls from 198.15 to 251.18, negative
+control below 2.89, and largest real `|t|` 3.35 native, 3.02 wasm and 3.59 pure
+in the JSON runs (human maxima 3.34, 2.54 and 4.08, all below the 4.5 screening
+threshold) (`analysis/timing-js-native-r3.*`, `analysis/timing-js-wasm-r3.*`,
+`analysis/timing-js-pure-r3.*`). The earlier r2 harness covered 23 workloads;
+one wasm human `open-fail-1024` cell was borderline at `t = -4.76` and did not
+reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+(`analysis/timing-js-wasm-open-fail-1024-r2.json`, `t = -1.88`); r3 repeated
+that workload on all tiers with no evidence. The earlier r1 run covered only
+the `/256` tiers and recorded positive controls from 127.07 to 411.90 and
+largest real `|t| = 2.47` (`analysis/timing-js-*-r1.*`).
 
 A null result is not a constant-time proof. No cache-timing test exists, the
-JavaScript public API screen covers 23 workloads but not wider SIV/commit/SC
-profiles, malformed frames or most error paths, the JavaScript runs were not
-affinity-pinned, the WebAssembly measurement includes Node's engine and JIT but
-is not a constant-time guarantee, and the AES-NI path additionally assumes the
-hardware AES unit is data-independent. See
-[`17-side-channel.md`](17-side-channel.md).
+JavaScript public API screen covers 50 workloads but other failure positions,
+arbitrary malformed inputs, validation errors and masked implementations are
+untimed, the JavaScript runs were not affinity-pinned, the WebAssembly
+measurement includes Node's engine and JIT but is not a constant-time
+guarantee, and the AES-NI path additionally assumes the hardware AES unit is
+data-independent. See [`17-side-channel.md`](17-side-channel.md).
 
 ### 1.5 The AES-NI path (2026-12-16, all widths 2026-12-18)
 
@@ -512,13 +515,15 @@ against a 32-vector `/1024` state and a 16-vector `/512` state plus S-box
 temporaries, and the compiled round loops spill and reload part of the state
 and working set; closing it needs AES instructions or nonportable host
 imports, which this tier does not use. This is a portable software tier, not a
-replacement for native acceleration. The `/256` public-API timing screen on
-this engine found no class-dependent timing in the expanded r2 public-API
-screen at 20,000 samples (`analysis/timing-js-wasm-r2.*`, `docs/17-side-channel.md`),
-covering `permuteCT`, `seal`, `open`, `/256` SIV/commit/SC and the
-`open-fail-*` tag-position workloads; the one borderline `open-fail-1024`
-human result did not reproduce in the JSON run or a targeted 60,000-sample
-repeat. That is one engine, one input model and fixed input lengths, not a
+replacement for native acceleration. The public-API timing screen on this
+engine found no class-dependent timing in the r3 run at 20,000 samples
+(`analysis/timing-js-wasm-r3.*`; earlier r2 `analysis/timing-js-wasm-r2.*`,
+`docs/17-side-channel.md`), covering the controls, `permuteCT`, `seal`, `open`,
+`open-fail-*` and SIV/commit/SC seal/open at all four profiles, SIV/commit/SC
+failure screens at `/256`, malformed SC frames at `/256` and `/1024`, and
+`ctEqual`; the one borderline r2 human `open-fail-1024` result did not
+reproduce in its JSON run or targeted repeat, and r3 repeated it with no
+evidence. That is one engine, one input model and fixed input lengths, not a
 constant-time guarantee for WebAssembly or its JIT.
 
 ## 2. Where XHA-24 is not better
@@ -527,7 +532,7 @@ constant-time guarantee for WebAssembly or its JIT.
 |---|---|---|
 | Speed | With the native addon, `/256` hash and seal are about 1.5x to 2.2x slower than AES-256-GCM; `/512` to `/1024` are about 3x to 13x slower. The WebAssembly tier is about 3.4x to 9.4x slower than the addon, and the pure-JS fallback is about 21x to 71x slower than the addon | Hardware accelerated or highly optimised |
 | Maturity | Unreviewed, unstandardised | Standardised, decades of analysis |
-| Side channels | Keyed modes in both implementations use a table-free path, and on AES-NI CPUs both use AES-NI at every supported width; without AES-NI Rust uses the plane-resident bitsliced path at every supported width, and the WebAssembly tier uses that SIMD128-vectorised plane path. Fixed-versus-random timing tests at 20,000 samples found no class-dependent timing in the Rust keyed and direct plane paths at 32, 64 and 128 columns, the tag comparison, and 23 JavaScript public-API workloads across all four profiles plus `/256` SIV/commit/SC and `/256`/`/1024` tag-position failure. One wasm human `open-fail-1024` run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample targeted repeat (`-1.88`). Wider JavaScript modes, malformed/error paths and cache timing are untested, JavaScript runs were not affinity-pinned, execution is not proven constant-time, and AES-NI is assumed data-independent | AES-NI and SHA extensions are constant-time by construction |
+| Side channels | Keyed modes in both implementations use a table-free path, and on AES-NI CPUs both use AES-NI at every supported width; without AES-NI Rust uses the plane-resident bitsliced path at every supported width, and the WebAssembly tier uses that SIMD128-vectorised plane path. Fixed-versus-random timing tests at 20,000 samples found no class-dependent timing in the Rust keyed and direct plane paths at 32, 64 and 128 columns, the tag comparison, and 50 JavaScript public-API workloads (2 controls and 48 real) across all four profiles: `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`. The largest real `abs(t)` across the six r3 runs was 4.08; an earlier r2 wasm human `open-fail-1024` run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample targeted repeat (`-1.88`). Other failure positions, arbitrary malformed inputs, validation errors and cache timing are untested, JavaScript runs were not affinity-pinned, execution is not proven constant-time, and AES-NI is assumed data-independent | AES-NI and SHA extensions are constant-time by construction |
 | Ecosystem | No hardware instructions, no TLS integration, no audits | Everywhere |
 | Deployment risk | High | Low |
 
@@ -587,17 +592,20 @@ The comparison is:
   code generation is not proven constant-time. Fixed-versus-random timing tests
   at 20,000 samples found no class-dependent timing across the Rust keyed and
   direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table
-  path and tag comparison, and 23 JavaScript public-API workloads: the controls,
-  `permuteCT`, `seal` and `open` at all four profiles, `open-fail` first-versus-
-  last tag byte at `/256` and `/1024`, SIV/commit/SC at `/256`, and `ctEqual`
-  on the native, WebAssembly and pure tiers, with working positive controls.
-  One wasm human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
-  reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
-  (`-1.88`). Those runs used one machine, one input model and fixed AD/message
-  lengths; the JavaScript runs were not affinity-pinned, wider SIV/commit/SC
-  profiles, malformed frames and other error paths are untimed, and there is no
-  cache-timing test. Other platforms, engines and masked implementations remain
-  open before any comparison on side-channel grounds is possible.
+  path and tag comparison, and 50 JavaScript public-API workloads (2 controls
+  and 48 real): the controls, `permuteCT`, `seal`, `open`, SIV/commit/SC
+  seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure
+  screens at `/256`, malformed SC version and short frames at `/256` and
+  `/1024`, and `ctEqual` on the native, WebAssembly and pure tiers, with
+  working positive controls. Across the six r3 runs the largest real `abs(t)`
+  was 4.08 (below the 4.5 screening threshold). One wasm human `open-fail-1024`
+  cell in r2 was borderline (`t = -4.76`) and did not reproduce in the JSON
+  run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`). Those runs used one
+  machine, one input model and fixed AD/message lengths; the JavaScript runs
+  were not affinity-pinned, other failure positions, arbitrary malformed
+  inputs, validation errors and masked implementations are untimed, and there
+  is no cache-timing test. Other platforms, engines and masked implementations
+  remain open before any comparison on side-channel grounds is possible.
 
 ## 4. What "better" would have to mean
 
