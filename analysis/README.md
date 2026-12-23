@@ -258,6 +258,7 @@ cryptanalysis; `docs/15-assurance-case.md` states the scope.
 | `bench-js-wasm-r3.json` | JavaScript API throughput with the optional WebAssembly tier after shuffle ShiftRows and the fused per-plane unroll (2026-12-20) |
 | `bench-js-wasm-r4.json` | JavaScript API throughput with the optional WebAssembly tier after the row and row-pair layouts for the wide profiles (2026-12-20) |
 | `bench-js-pure-r1.json` | Pure-JavaScript fallback throughput with accelerators disabled (2026-12-18) |
+| `bench-js-pure-r2.json` | Pure-JavaScript fallback throughput after the MixColumns local-load optimisation (2026-12-22) |
 | `timing-r1.txt`, `timing-r1.json` | first fixed-versus-random timing runs |
 | `timing-r2.txt`, `timing-r2.json` | post-integration fixed-versus-random timing runs, plane path |
 | `timing-r3.txt`, `timing-r3.json` | fixed-versus-random timing runs, AES-NI keyed path (2026-12-17) |
@@ -265,6 +266,11 @@ cryptanalysis; `docs/15-assurance-case.md` states the scope.
 | `timing-js-native-r1.txt`, `timing-js-native-r1.json` | JavaScript public-API `/256` timing runs, native N-API tier (2026-12-21) |
 | `timing-js-wasm-r1.txt`, `timing-js-wasm-r1.json` | JavaScript public-API `/256` timing runs, WebAssembly tier (2026-12-21) |
 | `timing-js-pure-r1.txt`, `timing-js-pure-r1.json` | JavaScript public-API `/256` timing runs, pure-JavaScript tier (2026-12-21) |
+| `timing-js-native-r2.txt`, `timing-js-native-r2.json` | JavaScript public-API timing runs, 23 workloads, native N-API tier (2026-12-22) |
+| `timing-js-wasm-r2.txt`, `timing-js-wasm-r2.json` | JavaScript public-API timing runs, 23 workloads, WebAssembly tier (2026-12-22) |
+| `timing-js-pure-r2.txt`, `timing-js-pure-r2.json` | JavaScript public-API timing runs, 23 workloads, pure-JavaScript tier (2026-12-22) |
+| `timing-js-wasm-open-fail-1024-r2.json` | targeted 60,000-sample wasm repeat of `open-fail-1024` (2026-12-22) |
+| `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
 
 ### Benchmark protocol
 
@@ -291,17 +297,21 @@ The dedicated artifacts use the same protocol with these settings:
 `bench-js-wasm-r2.json` use 64 KiB messages, 0.3 s samples and 3 runs;
 `bench-js-wasm-r1.json` is the retained pre-SIMD128 baseline with the same
 settings; `bench-js-pure-r1.json` uses 64 KiB messages, 0.25 s samples and 3
+runs, and `bench-js-pure-r2.json` uses 64 KiB messages, 0.5 s samples and 3
 runs. On this 15 W CPU the `/256` hash records 485.9 to 498.5 MiB/s across the
 native JS and Rust artifacts, and a `/256` seal 420.8 to 433.0 MiB/s; the
 current WebAssembly tier records 51.79 MiB/s hash and 46.92 MiB/s seal (best
 51.95 and 47.56), about 1.2x to 1.7x the earlier SIMD128 r2 run and 2.6x to 4.1x
-the pre-SIMD128 r1 baseline; the pure-JS fallback is 10.4 MiB/s hash and 5.84
-MiB/s seal. The WebAssembly tier is about 5x to 14x pure JavaScript across
+the pre-SIMD128 r1 baseline. The pure-JS r2 fallback records 8.70 MiB/s hash
+and 6.12 MiB/s seal; r1 recorded 10.4 and 5.84 with shorter samples and
+different shared-host load, and the unchanged hash table path falling from 10.4
+to 8.70 is a host-load control for the r2 run's keyed-mode gains. The
+WebAssembly tier is about 5.4x to 9.2x faster than pure JavaScript across
 profiles and operations, and about 3.4x to 9.4x slower than the native addon.
 The changed `/512` and `/1024` rows are 1.01x to 1.14x their r3 medians; the
 unchanged `/256` and `/256-H` rows moved down 3% to 7% with shared-host load.
-These are single-machine,
-single-input-model numbers and are not a claim about any other CPU.
+These are single-machine, single-input-model numbers and are not a claim about
+any other CPU.
 
 ### Timing runs
 
@@ -311,14 +321,22 @@ of `xha24-timing` (2,000 warm-up, 1% trimmed Welch t-test) pinned to CPU 0: run 
 is human output, run B is JSON from the newer schema with top-level `profiles`
 and per-result `cols`/`rounds`. The positive control reported `abs(t) = 246.38`
 and `334.54`, and the largest real-workload `abs(t)` was `2.66`; every real
-workload was below the `4.5` screening threshold. The `timing-js-*-r1.*` artifacts
-come from `scripts/timing-js.js` at 20,000 samples and 5,000 warm-up on the
-`/256` public API for the native, WebAssembly and pure tiers; separate human and
-JSON runs per tier all reported no class-dependent timing, with positive
-controls from 127.07 to 411.90 and largest real `abs(t) = 2.47`. The JavaScript
-runs were not affinity-pinned. These are screening measurements, not proofs of
-constant time and not cache tests; see `../docs/17-side-channel.md` for the full
-scope, limits and the earlier `timing-r1` through `timing-r3` history.
+workload was below the `4.5` screening threshold. The `timing-js-*-r2.*`
+artifacts come from `scripts/timing-js.js` at 20,000 samples and 5,000 warm-up on
+23 public-API workloads across the native, WebAssembly and pure tiers; separate
+human and JSON runs per tier found no class-dependent timing in every JSON real
+workload, with positive controls from 197.07 to 411.90 (negative control below
+1.17) and largest real JSON `abs(t)` 2.73 native, 1.94 wasm and 1.92 pure. The
+wasm human `open-fail-1024` cell was borderline at `t = -4.76` and did not
+reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+(`analysis/timing-js-wasm-open-fail-1024-r2.json`, `t = -1.88`). The earlier
+`timing-js-*-r1.*` artifacts covered only the `/256` public API (`permuteCT`,
+`seal`, `ctEqual`) for the three tiers; separate human and JSON runs all
+reported no class-dependent timing, with positive controls from 127.07 to
+411.90 and largest real `abs(t) = 2.47`. The JavaScript runs were not
+affinity-pinned. These are screening measurements, not proofs of constant time
+and not cache tests; see `../docs/17-side-channel.md` for the full scope, limits
+and the earlier `timing-r1` through `timing-r3` history.
 
 Every number quoted in `docs/` should be reproducible from a file in this
 directory: a bound from `bounds-cols<N>.json`, an upper bound from a

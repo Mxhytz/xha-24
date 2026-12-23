@@ -222,8 +222,9 @@ byte growing from 1 to 4 to 16 and reaching the whole state at round 12 for
 | Algebraic degree of a 10-bit restriction | Max degree 10 by round 4/5/9 at 32/64/128 columns; lower bound on sampled bits |
 | Clustering budget | 180 active S-boxes give 1080 trail bits; 2^568 same-support trails would be needed to reach 2^-512, 2^824 to reach 2^-256. Existence unproven |
 | Table-free S-box and permutation | Default for keyed modes; Rust and the optional JS addon use AES-NI at 32, 64 and 128 columns on supporting CPUs, with plane-resident bitsliced fallbacks at every width in Rust and the WebAssembly tier, and table-free JS paths in pure JS; byte-for-byte equal to the table path; no secret-indexed lookup in the source |
-| Fixed-versus-random timing of the Rust and JavaScript tiers | Measured at 20,000 samples on one machine with positive controls. Rust all-width r4: positive controls `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`. JavaScript `/256` public API on native, wasm and pure tiers: largest real `abs(t) = 2.47`. Not a constant-time proof; see `docs/17-side-channel.md` |
+| Fixed-versus-random timing of the Rust and JavaScript tiers | Measured at 20,000 samples on one machine with positive controls. Rust all-width r4: positive controls `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`. JavaScript r2, 23 workloads on native, wasm and pure tiers (controls, `permuteCT`, `seal`, `open` at all four profiles, `/256` SIV/commit/SC, `open-fail` first-vs-last tag byte at `/256` and `/1024`, `ctEqual`): all JSON cells `no evidence`, positive controls `>= 197.07`; one wasm human `open-fail-1024` cell `t = -4.76` did not reproduce (`1.25` JSON, `-1.88` targeted 60,000-sample repeat). Not a constant-time proof; see `docs/17-side-channel.md` |
 | Best-effort zeroization and scratch cleanup | Volatile wipes in Rust, built-in sink wipe-on-failure, native output guard, zeroed wasm allocations and deallocation/failure wipes, wasm adapter `finally` scratch wipes, pure-JS scratch/temp/failed-plaintext wipes. Not an exhaustive-erasure guarantee; see `docs/17-side-channel.md` section 9 |
+| Non-normative conformance candidate and specification bundle | `npm run conformance` checks the frozen manifest, KAT schema, Rust vector mix, re-derived splitmix64 round constants and all 48 operation vectors (72 vector checks); `npm run spec:bundle:check` verifies the deterministic `xha-24-spec-bundle/1` artifact in the package (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`). Internal consistency and packaging only; not a standard, independent test or review; see `docs/19-conformance-candidate.md` |
 | Integral margin over the frontier death | One-byte: 12.0 rounds at `/256`, 25.33 at `/512`, 52.0 at `/1024` (2.00x, 2.12x, 2.18x). Three-byte at `cols = 32`: 14-round frontier, so 10.0 rounds (1.71x) at `/256` and 34 (3.43x) at `/256-H`. The frontier model is empirical |
 | Even-split boomerang budget | 2^824 same-support quartets at `/256`, 2^1904 at `/256-H`, 2^1544 at `/512`, 2^3344 at `/1024` to reach 2^-256. Arithmetic on single-trail pairs; clusters and asymmetric splits open |
 | IND-CCA and INT-CTXT for the duplex | Reduction sketch, conditional on an ideal permutation |
@@ -263,9 +264,11 @@ here has been reviewed.
 
 Performance depends on which implementation path is active. On the development
 machine (Intel i5-6200U, 15 W, Node v24.20.0) the pure-JavaScript fallback hashes
-at 10.4 MiB/s for `/256`, 6.03 MiB/s for `/512`, 3.07 MiB/s for `/1024` and
-4.33 MiB/s for `/256-H`, and seals at 5.84, 3.15, 1.29 and 1.88 MiB/s on a
-64 KiB message (`analysis/bench-js-pure-r1.json`).
+at 8.70 MiB/s for `/256`, 5.03 MiB/s for `/512`, 2.79 MiB/s for `/1024` and
+5.07 MiB/s for `/256-H`, and seals at 6.12, 3.47, 1.82 and 2.82 MiB/s on a
+64 KiB message (`analysis/bench-js-pure-r2.json`, 2026-12-22; the earlier
+`analysis/bench-js-pure-r1.json` recorded 10.4, 6.03, 3.07, 4.33 and 5.84,
+3.15, 1.29, 1.88 under different sample lengths and shared-host load).
 
 The optional native addon runs the Rust AES-NI core at all three widths when the
 CPU supports `aes`, `sse4.1` and `avx`. With the addon loaded, the JavaScript API
@@ -279,16 +282,16 @@ core through a SIMD128-vectorised bitsliced plane-resident path; it has no
 AES-NI path. `analysis/bench-js-wasm-r4.json` records `/256`, `/512`, `/1024` and
 `/256-H` hash rates of 51.79, 30.71, 15.69 and 27.26 MiB/s and seal rates of
 46.92, 29.20, 15.10 and 25.95 MiB/s on a 64 KiB message (medians; best hash
-51.95/31.12/15.98/27.47). That is about 5x to 14x the pure-JavaScript rate and
+51.95/31.12/15.98/27.47). That is about 5.4x to 9.2x the pure-JavaScript rate and
 about 3.4x to 9.4x below the native addon; it remains far below 400 MiB/s. The
 Rust artifact is `analysis/bench-rust-r4.json`:
 
 | Profile | Pure JS hash | JS + native hash | JS + wasm hash | Rust hash | Pure JS seal | JS + native seal | JS + wasm seal | Rust seal |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `/256` | 10.4 | 485.9 | 51.79 | 498.5 | 5.84 | 420.8 | 46.92 | 433.0 |
-| `/512` | 6.03 | 216.6 | 30.71 | 176.5 | 3.15 | 159.7 | 29.20 | 171.5 |
-| `/1024` | 3.07 | 59.9 | 15.69 | 60.0 | 1.29 | 52.3 | 15.10 | 57.7 |
-| `/256-H` | 4.33 | 179.2 | 27.26 | 224.4 | 1.88 | 174.2 | 25.95 | 210.0 |
+| `/256` | 8.70 | 485.9 | 51.79 | 498.5 | 6.12 | 420.8 | 46.92 | 433.0 |
+| `/512` | 5.03 | 216.6 | 30.71 | 176.5 | 3.47 | 159.7 | 29.20 | 171.5 |
+| `/1024` | 2.79 | 59.9 | 15.69 | 60.0 | 1.82 | 52.3 | 15.10 | 57.7 |
+| `/256-H` | 5.07 | 179.2 | 27.26 | 224.4 | 2.82 | 174.2 | 25.95 | 210.0 |
 
 All values are MiB/s. Pure-JS rows use 64 KiB messages; the dedicated JS+native
 artifact uses a 1 MiB message; JS+wasm uses 64 KiB; Rust hash rows use 1 MiB
@@ -299,12 +302,13 @@ host load moves the numbers between runs; the `/256` seal spans roughly 329 to
 The `/256` speed with AES-NI is mostly hardware: one XHA round is an AES round
 with a global ShiftRows, so the Rust and addon paths run 24 AES rounds per
 128-byte state. Against AES-256-GCM on the same machine, `/256` hash and seal
-are about 1.5x to 2.2x slower with the addon, `/512` to `/1024` are about 3x to
-13x slower, and pure JavaScript is about 68x to 550x slower. The WebAssembly
-tier sits between the native path and pure JavaScript. The keyed default costs
-more than the table path, and the wider profiles and pure JavaScript are
-substantially slower. The full comparison, including the cases where XHA-24
-loses on features, is in `docs/09-comparison.md`.
+are about 1.5x to 2.2x slower with the addon and `/512` to `/1024` are about 3x
+to 13x slower; pure JavaScript is about 82x to 391x slower than AES-256-GCM and
+about 21x to 71x slower than the addon. The WebAssembly tier sits between the
+native path and pure JavaScript. The keyed default costs more than the table
+path, and the wider profiles and pure JavaScript are substantially slower. The
+full comparison, including the cases where XHA-24 loses on features, is in
+`docs/09-comparison.md`.
 
 ## Research
 
@@ -340,6 +344,8 @@ $ npm test              # property, robustness, KAT and mode-attack suites
 $ npm run evidence      # bounds, witness, partition and KAT consistency audit
 $ npm run check         # repository hygiene: em dashes and document references
 $ npm run spec:check    # recompute the spec freeze candidate's SHA-256 manifest
+$ npm run conformance   # non-normative conformance candidate: manifest, schema, constants, 72 vector checks
+$ npm run spec:bundle:check # verify the deterministic spec/vector bundle bytes
 $ npm run kat           # regenerate tests/kat.json
 $ npm run attacks       # mode-level attack checks only
 $ npm run research      # dual-lane research prototype tests

@@ -1,0 +1,38 @@
+XHA-24 JavaScript timing harness (dudect-style Welch t-test)
+samples=20000 warmup=5000 batch=1 seed=0x9e3779b9 trim=1% platform=win32 arch=x64 tier=native profiles=256,256h,512,1024
+node=v24.20.0 cpu=Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz
+label=native-r2
+
+workload                    n0      n1     mean0_ns     mean1_ns      diff         t  verdict
+control-constant          9926   10074      40183.0      40092.3    -0.23%      0.70  no evidence
+control-leaky             9943   10057      40064.2      80224.0   100.24%   -211.80  LEAK
+permute-keyed             9928   10072        630.0        627.1    -0.47%      1.17  no evidence
+permute-keyed-256h       10051    9949        747.0        748.6     0.22%     -0.81  no evidence
+permute-keyed-512        10045    9955       1193.9       1194.3     0.03%     -0.09  no evidence
+permute-keyed-1024       10042    9958       4314.2       4340.5     0.61%     -1.06  no evidence
+seal-256                  9871   10129       3203.9       3200.5    -0.11%      0.13  no evidence
+open-256                  9980   10020       3364.0       3347.0    -0.50%      0.82  no evidence
+seal-256h                 9860   10140       3739.7       3670.8    -1.84%      2.61  no evidence
+open-256h                 9843   10157       3644.5       3593.4    -1.40%      2.28  no evidence
+seal-512                 10143    9857       5457.2       5474.8     0.32%     -0.52  no evidence
+open-512                  9913   10087       5624.7       5582.0    -0.76%      1.17  no evidence
+seal-1024                10046    9954      18046.4      17985.2    -0.34%      0.61  no evidence
+open-1024                10047    9953      17848.0      17802.8    -0.25%      0.45  no evidence
+open-fail-256             9956   10044       3173.3       3165.9    -0.23%      0.29  no evidence
+open-fail-1024           10091    9909      17196.4      17178.7    -0.10%      0.19  no evidence
+siv-seal-256              9996   10004       5580.2       5717.5     2.46%     -3.35  no evidence
+siv-open-256             10010    9990       5306.6       5300.5    -0.12%      0.18  no evidence
+commit-seal-256          10010    9990       4853.8       4893.0     0.81%     -1.05  no evidence
+commit-open-256          10080    9920       4681.2       4757.8     1.64%     -2.27  no evidence
+sc-seal-256              10079    9921       6983.8       6903.4    -1.15%      1.67  no evidence
+sc-open-256               9884   10116       6932.4       6891.9    -0.58%      0.85  no evidence
+ct-eq                     9957   10043       7262.0       7257.8    -0.06%      0.12  no evidence
+
+|t| >= 10: timing depends on the class; 4.5 <= |t| < 10: suspicious;
+|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.
+Workload names encode the profile: 256, 256h, 512, 1024.
+open-fail-* compares a tag flipped at the first versus the last tag byte;
+both classes must return null. The public API calls include JavaScript
+wrapper, dispatch and copy cost. This is not a cache test or a
+constant-time proof; the WebAssembly and native tiers run inside Node,
+so engine and JIT timing is included.

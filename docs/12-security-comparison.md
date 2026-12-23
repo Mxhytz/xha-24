@@ -13,7 +13,7 @@ some of them and loses badly on others.
 | Does it have more assurance? | No. Far less. |
 | Does it have stronger mode properties? | It has misuse resistance and commitment as first-class profiles |
 | Is it more resistant to side channels? | No. It is weaker, especially in Rust. |
-| Is it faster? | No. With the optional native addon, `/256` is about 1.5x to 2.2x slower than AES-256-GCM and the wider profiles 3x to 13x slower; the portable WebAssembly tier is about 3.4x to 9.4x slower than the addon, and pure JavaScript is 68x to 550x slower. |
+| Is it faster? | No. With the optional native addon, `/256` is about 1.5x to 2.2x slower than AES-256-GCM and the wider profiles 3x to 13x slower; the portable WebAssembly tier is about 3.4x to 9.4x slower than the addon, and pure JavaScript is about 82x to 391x slower than AES-256-GCM (about 21x to 71x slower than the addon). |
 | Is it standardised or deployed? | No. |
 
 A claim such as "XHA-24 is more secure than AES-256" is therefore not meaningful
@@ -99,12 +99,16 @@ AEAD has a similar first-block leak, which is executed and documented in
   not a verified constant-time implementation: there is no masked arithmetic,
   no cache measurement and no proof. Fixed-versus-random timing tests at 20,000
   samples cover the Rust keyed and direct plane paths at 32, 64 and 128
-  columns, the `/256-H` profile, the table path and tag comparison, and the
-  `/256` JavaScript public API (`permuteCT`, `seal`, `ctEqual`) on the native,
-  WebAssembly and pure tiers (`docs/17-side-channel.md`). The JavaScript runs
-  were not affinity-pinned, wider public API modes and error paths are untimed,
-  other engines and CPUs are untested, and the AES-NI path trusts the hardware
-  AES unit to be data-independent. Hash and
+  columns, the `/256-H` profile, the table path and tag comparison, and 23
+  JavaScript public-API workloads on the native, WebAssembly and pure tiers
+  (controls, `permuteCT`, `seal` and `open` at all four profiles, `open-fail`
+  at `/256` and `/1024`, SIV/commit/SC at `/256`, and `ctEqual`;
+  `docs/17-side-channel.md`). One wasm human `open-fail-1024` cell was
+  borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
+  targeted 60,000-sample repeat (`-1.88`). The JavaScript runs were not
+  affinity-pinned, wider SIV/commit/SC profiles, malformed frames and other
+  error paths are untimed, other engines and CPUs are untested, and the AES-NI
+  path trusts the hardware AES unit to be data-independent. Hash and
   XOF use the AES-NI path in Rust and the addon, the SIMD128 plane path in
   the WebAssembly tier, and keep the table path in pure JavaScript and as
   Rust's table fallback because their input is public.
@@ -131,19 +135,24 @@ The measured comparison is in `docs/09-comparison.md`. The summary:
   about the AES unit, which GCM also uses, not a design win. The portable
   WebAssembly tier records 51.79 MiB/s hash and 46.92 MiB/s seal at `/256`
   (medians on a 64 KiB message), far below 400 MiB/s; pure JavaScript runs at
-  10.4 and 5.84 MiB/s and is about 68x to 550x slower than AES-256-GCM.
+  8.70 and 6.12 MiB/s in the 2026-12-22 r2 run and across profiles and
+  operations is about 82x to 391x slower than AES-256-GCM (about 21x to 71x
+  slower than the addon).
 - The keyed default costs about twice the table path in pure JavaScript. In
   Rust, AES-NI CPUs run faster than the table permutation at every width;
   without AES-NI keyed modes use the plane-resident bitsliced path at every
   supported width, with the scalar table-free path only for unsupported widths.
   The WebAssembly tier has no AES-NI path and runs the SIMD128 plane path,
-  about 5x to 14x faster than pure JavaScript and 3.4x to 9.4x slower
+  about 5.4x to 9.2x faster than pure JavaScript and 3.4x to 9.4x slower
   than the addon. That is the cost of removing secret-indexed table loads from
   the source.
   Fixed-versus-random timing tests of the Rust keyed and direct plane paths at
   20,000 samples found no class-dependent timing across 32, 64 and 128 columns,
-  the `/256-H` profile, the table path and the tag comparison, and the `/256`
-  JavaScript API on the native, WebAssembly and pure tiers also showed none.
+  the `/256-H` profile, the table path and the tag comparison, and 23
+  JavaScript public-API workloads on the native, WebAssembly and pure tiers
+  also showed none in the JSON runs; one wasm human `open-fail-1024` screen was
+  borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
+  targeted 60,000-sample repeat (`-1.88`).
   They are not a constant-time proof, cover one machine and one input model,
   do not test caches, wider public API modes or error paths, leave the
   JavaScript runs unpinned, and trust AES-NI rather than measuring it
@@ -170,11 +179,12 @@ There is no shortcut. The minimum credible sequence is:
    three-byte scan moves the `/256` frontier from 12 to 14 rounds, so the 2x
    margin is not met there.
 4. Measure the implementation with dudect or an equivalent tool, and close the
-   gaps. The Rust keyed and plane paths at all widths and the `/256` JavaScript
-   tiers have a first measurement (`docs/17-side-channel.md`), but wider public
-   API modes, error paths, other platforms and engines, a masked implementation,
-   a cache test and a measurement of the AES unit's data independence are still
-   missing.
+   gaps. The Rust keyed and plane paths at all widths and 23 JavaScript
+   public-API workloads on the native, WebAssembly and pure tiers have a first
+   measurement (`docs/17-side-channel.md`), but wider SIV/commit/SC profiles,
+   malformed frames and other error paths, other platforms and engines, a masked
+   implementation, a cache test and a measurement of the AES unit's data
+   independence are still missing.
 5. Add multi-user and nonce-misuse arguments for the modes.
 6. Publish the results, including negative ones, and wait for others to attack
    them.

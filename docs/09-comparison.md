@@ -22,7 +22,9 @@ use the optional portable WebAssembly tier, labelled `JS+wasm`; otherwise they
 fall back to pure JavaScript, labelled `JS pure`. The table below is one
 `node scripts/compare-bench.js 0.3 --runs 3 --markdown` run on 2026-12-18 with
 the addon loaded: hash rows use a 1 MiB message and keyed XHA-24 rows use
-64 KiB. The Rust rows are the release build of `rust/`, measured by
+64 KiB. The pure-JavaScript fallback is re-recorded on 2026-12-22 as
+`analysis/bench-js-pure-r2.json`; `analysis/bench-js-pure-r1.json` is retained
+as the earlier baseline. The Rust rows are the release build of `rust/`, measured by
 `cargo run --bin xha24-bench -- --json`; every profile width uses the AES-NI
 permutation described in §1.5 when the CPU has `aes`, `sse4.1` and `avx`.
 Without those features Rust keyed modes fall back to the plane-resident
@@ -31,8 +33,8 @@ for unsupported widths, and hash/XOF fall back to the table path. Dedicated
 artifacts are `analysis/bench-js-native-r1.json`,
 `analysis/bench-js-wasm-r4.json` (with `bench-js-wasm-r3.json` and
 `bench-js-wasm-r2.json` earlier SIMD128 runs and `bench-js-wasm-r1.json` the
-pre-SIMD128 baseline), `analysis/bench-js-pure-r1.json` and
-`analysis/bench-rust-r4.json`.
+pre-SIMD128 baseline), `analysis/bench-js-pure-r2.json` (with
+`analysis/bench-js-pure-r1.json` retained) and `analysis/bench-rust-r4.json`.
 
 | Primitive | Throughput | vs AES-256-GCM |
 |---|---:|---:|
@@ -66,7 +68,7 @@ $ npm run compare
 $ npm run compare -- 1 --runs 5 --markdown
 $ npm run bench
 $ XHA24_NO_NATIVE=1 npm run bench -- 0.3 --runs 3 --kib 64
-$ XHA24_NO_ACCEL=1 npm run bench -- 0.25 --runs 3 --kib 64
+$ XHA24_NO_ACCEL=1 npm run bench -- 0.5 --runs 3 --kib 64
 $ npm run rust:bench
 ```
 
@@ -92,8 +94,9 @@ Rust artifact. With the addon unavailable or disabled, the optional WebAssembly
 tier runs the same Rust core through its SIMD128 plane-resident software path
 and records 51.79 MiB/s for the `/256` hash and 46.92 MiB/s for a 64 KiB seal
 (best 51.95 and 47.56); the pre-SIMD128 `r1` baseline recorded 15.87 and
-15.81 MiB/s. Pure JavaScript runs at 10.4 MiB/s for the `/256` hash and
-5.8 MiB/s for a 64 KiB seal on this machine (§1.6, §1.6.1).
+15.81 MiB/s. Pure JavaScript runs at 8.70 MiB/s for the `/256` hash and
+6.12 MiB/s for a 64 KiB seal on this machine in the 2026-12-22 r2 bench
+(§1.6; the earlier r1 run recorded 10.4 and 5.84 under different host load).
 
 The closeness to AES-256-GCM with the addon is expected and is not evidence
 that the design is good. One XHA round is an AES round with a global ShiftRows,
@@ -262,16 +265,24 @@ harness to the keyed and direct plane paths at 32, 64 and 128 columns, the
 `/256-H` profile, the table path and the tag comparison: two runs at 20,000
 samples reported positive controls at `|t| = 246.38` and `334.54`, the largest
 real `|t| = 2.66`, and no workload above the screening threshold
-(`analysis/timing-r4.txt`, `analysis/timing-r4.json`). A separate JavaScript
-public-API harness measured the `/256` tiers at 20,000 samples: the native,
-WebAssembly and pure runs each found no class-dependent timing, with positive
-controls from 127.07 to 411.90 and largest real `|t| = 2.47`
-(`analysis/timing-js-native-r1.*`, `analysis/timing-js-wasm-r1.*`,
-`analysis/timing-js-pure-r1.*`).
+(`analysis/timing-r4.txt`, `analysis/timing-r4.json`). The expanded JavaScript
+public-API harness covers 23 workloads on the native, WebAssembly and pure
+tiers (controls, `permuteCT`, `seal` and `open` at all four profiles,
+`open-fail` first-versus-last tag byte at `/256` and `/1024`, SIV/commit/SC at
+`/256`, and `ctEqual`): the six r2 runs at 20,000 samples found no
+class-dependent timing in any JSON real workload, with positive controls from
+197.07 to 411.90, negative control below 1.17, and largest real JSON `|t|`
+2.73 native, 1.94 wasm and 1.92 pure. One wasm human `open-fail-1024` cell was
+borderline at `t = -4.76` and did not reproduce in the JSON run (`1.25`) or a
+targeted 60,000-sample repeat (`analysis/timing-js-wasm-open-fail-1024-r2.json`,
+`t = -1.88`) (`analysis/timing-js-native-r2.*`, `analysis/timing-js-wasm-r2.*`,
+`analysis/timing-js-pure-r2.*`). The earlier r1 run covered only the `/256`
+tiers and recorded positive controls from 127.07 to 411.90 and largest real
+`|t| = 2.47` (`analysis/timing-js-*-r1.*`).
 
 A null result is not a constant-time proof. No cache-timing test exists, the
-JavaScript public API screen covers only `/256` `permuteCT`, `seal` and
-`ctEqual` (not wider modes or error paths), the JavaScript runs were not
+JavaScript public API screen covers 23 workloads but not wider SIV/commit/SC
+profiles, malformed frames or most error paths, the JavaScript runs were not
 affinity-pinned, the WebAssembly measurement includes Node's engine and JIT but
 is not a constant-time guarantee, and the AES-NI path additionally assumes the
 hardware AES unit is data-independent. See
@@ -371,19 +382,36 @@ is a faster implementation of the same unreviewed permutation.
 
 Pure JavaScript cannot reach the 400 MiB/s target for this permutation. On the
 same machine, with both accelerators disabled (`XHA24_NO_ACCEL=1`) and a 64 KiB
-message (`analysis/bench-js-pure-r1.json`), the fallback records:
+message (`analysis/bench-js-pure-r2.json`, 2026-12-22, 0.5 s samples), the
+fallback records:
 
 | Profile | Hash | Seal | Open | SIV seal |
 |---|---:|---:|---:|---:|
-| `/256` | 10.4 | 5.84 | 5.84 | 2.83 |
-| `/512` | 6.03 | 3.15 | 3.25 | 1.63 |
-| `/1024` | 3.07 | 1.29 | 1.22 | 0.66 |
-| `/256-H` | 4.33 | 1.88 | 2.12 | 1.19 |
+| `/256` | 8.70 | 6.12 | 6.24 | 3.06 |
+| `/512` | 5.03 | 3.47 | 3.50 | 1.72 |
+| `/1024` | 2.79 | 1.82 | 1.85 | 0.90 |
+| `/256-H` | 5.07 | 2.82 | 3.33 | 1.66 |
 
-That is about 5x to 14x slower than the WebAssembly tier in §1.6.1 and 20x to
-93x slower than the native path depending on profile and operation, and it is
-far below 400 MiB/s. The pure-JavaScript implementation stays as the reference
-and final fallback.
+That is about 5.4x to 9.2x slower than the WebAssembly tier in §1.6.1 and
+about 21x to 71x slower than the native path depending on profile and
+operation, and it is far below 400 MiB/s. The pure-JavaScript implementation
+stays as the reference and final fallback.
+
+The pure keyed paths improved after `mixColumnsPlanes` in `src/permutation.js`
+was rewritten on 2026-12-22 to load each 32-column chunk once into locals and
+write all eight output planes in one pass, instead of re-reading input planes
+for each output plane. Output bytes, profiles, round counts and frozen vectors
+are unchanged. Comparing `analysis/bench-js-pure-r2.json` with
+`analysis/bench-js-pure-r1.json` (r1 used 0.25 s samples, r2 uses 0.5 s, and
+the shared host moved between runs), the keyed medians rose by about 5% to 57%:
+`seal-256` 5.84 to 6.12, `seal-512` 3.15 to 3.47, `seal-1024` 1.29 to 1.82,
+`seal-256h` 1.88 to 2.82, and `open` and SIV rows similarly. The hash row uses
+the table path, whose code did not change, and is a host-load control: it fell
+from 10.4 to 8.70 MiB/s. The pure timing r2 run points the same way, with
+`permute-keyed` at about 9.2 us in JSON (8.9 us in the human pass) against
+11.5 us in the r1 human pass (16.4 us in the noisier r1 JSON run); see
+`docs/17-side-channel.md`. Those are single-run measurements on a shared host,
+not a controlled speed claim.
 
 The optional addon in `native/` is a thin N-API wrapper around the Rust crate,
 so it runs the same AES-NI core and produces the same bytes. `src/native.js`
@@ -474,7 +502,7 @@ medians are about 1.2x to 1.7x the SIMD128 r2 artifact
 `analysis/bench-js-wasm-r2.json`, and about 2.6x to 4.1x the pre-SIMD128
 baseline `analysis/bench-js-wasm-r1.json` (15.87/7.42/4.36/9.81 MiB/s hash and
 15.81/7.48/4.34/9.70 MiB/s seal for `/256`, `/512`, `/1024` and `/256-H`).
-Against pure JavaScript the tier is about 5x to 14x faster depending on
+Against pure JavaScript the tier is about 5.4x to 9.2x faster depending on
 profile and operation, with the largest gains on keyed modes at wider profiles;
 hash gains are smaller because pure JavaScript hash uses the table path. It is
 still roughly 3.4x to 9.4x slower than the native AES-NI addon on this machine
@@ -485,18 +513,21 @@ temporaries, and the compiled round loops spill and reload part of the state
 and working set; closing it needs AES instructions or nonportable host
 imports, which this tier does not use. This is a portable software tier, not a
 replacement for native acceleration. The `/256` public-API timing screen on
-this engine found no class-dependent timing in `permuteCT`, `seal` or `ctEqual`
-at 20,000 samples (`analysis/timing-js-wasm-r1.*`, `docs/17-side-channel.md`),
-but that is one engine, one input model and one profile, not a constant-time
-guarantee for WebAssembly or its JIT.
+this engine found no class-dependent timing in the expanded r2 public-API
+screen at 20,000 samples (`analysis/timing-js-wasm-r2.*`, `docs/17-side-channel.md`),
+covering `permuteCT`, `seal`, `open`, `/256` SIV/commit/SC and the
+`open-fail-*` tag-position workloads; the one borderline `open-fail-1024`
+human result did not reproduce in the JSON run or a targeted 60,000-sample
+repeat. That is one engine, one input model and fixed input lengths, not a
+constant-time guarantee for WebAssembly or its JIT.
 
 ## 2. Where XHA-24 is not better
 
 | Dimension | XHA-24 | AES-256-GCM / SHA-2 / SHA-3 |
 |---|---|---|
-| Speed | With the native addon, `/256` hash and seal are about 1.5x to 2.2x slower than AES-256-GCM; `/512` to `/1024` are about 3x to 13x slower. The WebAssembly tier is about 3.4x to 9.4x slower than the addon, and the pure-JS fallback is about 68x to 550x slower | Hardware accelerated or highly optimised |
+| Speed | With the native addon, `/256` hash and seal are about 1.5x to 2.2x slower than AES-256-GCM; `/512` to `/1024` are about 3x to 13x slower. The WebAssembly tier is about 3.4x to 9.4x slower than the addon, and the pure-JS fallback is about 21x to 71x slower than the addon | Hardware accelerated or highly optimised |
 | Maturity | Unreviewed, unstandardised | Standardised, decades of analysis |
-| Side channels | Keyed modes in both implementations use a table-free path, and on AES-NI CPUs both use AES-NI at every supported width; without AES-NI Rust uses the plane-resident bitsliced path at every supported width, and the WebAssembly tier uses that SIMD128-vectorised plane path. Fixed-versus-random timing tests at 20,000 samples found no class-dependent timing in the Rust keyed and direct plane paths at 32, 64 and 128 columns, the tag comparison, and the `/256` JavaScript API on the native, WebAssembly and pure tiers; wider JavaScript modes, error paths and cache timing are untested, the JavaScript runs were not affinity-pinned, execution is not proven constant-time, and AES-NI is assumed data-independent | AES-NI and SHA extensions are constant-time by construction |
+| Side channels | Keyed modes in both implementations use a table-free path, and on AES-NI CPUs both use AES-NI at every supported width; without AES-NI Rust uses the plane-resident bitsliced path at every supported width, and the WebAssembly tier uses that SIMD128-vectorised plane path. Fixed-versus-random timing tests at 20,000 samples found no class-dependent timing in the Rust keyed and direct plane paths at 32, 64 and 128 columns, the tag comparison, and 23 JavaScript public-API workloads across all four profiles plus `/256` SIV/commit/SC and `/256`/`/1024` tag-position failure. One wasm human `open-fail-1024` run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample targeted repeat (`-1.88`). Wider JavaScript modes, malformed/error paths and cache timing are untested, JavaScript runs were not affinity-pinned, execution is not proven constant-time, and AES-NI is assumed data-independent | AES-NI and SHA extensions are constant-time by construction |
 | Ecosystem | No hardware instructions, no TLS integration, no audits | Everywhere |
 | Deployment risk | High | Low |
 
@@ -556,13 +587,17 @@ The comparison is:
   code generation is not proven constant-time. Fixed-versus-random timing tests
   at 20,000 samples found no class-dependent timing across the Rust keyed and
   direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table
-  path and tag comparison, and the `/256` JavaScript public API (`permuteCT`,
-  `seal`, `ctEqual`) on the native, WebAssembly and pure tiers, with working
-  positive controls. Those runs used one machine and one input model, the
-  JavaScript runs were not affinity-pinned, wider public API modes and error
-  paths are untimed, and there is no cache-timing test. Other platforms,
-  engines and masked implementations remain open before any comparison on
-  side-channel grounds is possible.
+  path and tag comparison, and 23 JavaScript public-API workloads: the controls,
+  `permuteCT`, `seal` and `open` at all four profiles, `open-fail` first-versus-
+  last tag byte at `/256` and `/1024`, SIV/commit/SC at `/256`, and `ctEqual`
+  on the native, WebAssembly and pure tiers, with working positive controls.
+  One wasm human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
+  reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+  (`-1.88`). Those runs used one machine, one input model and fixed AD/message
+  lengths; the JavaScript runs were not affinity-pinned, wider SIV/commit/SC
+  profiles, malformed frames and other error paths are untimed, and there is no
+  cache-timing test. Other platforms, engines and masked implementations remain
+  open before any comparison on side-channel grounds is possible.
 
 ## 4. What "better" would have to mean
 
@@ -574,8 +609,8 @@ A defensible claim is not "XHA-24 is better than AES or SHA". It is:
 > `/256` hash and about 1.7x to 2.2x for `/256` keyed modes on x86-64 with
 > AES-NI and the optional native addon, and about 3.3x to 13x for the wider
 > profiles. The portable WebAssembly tier is about 3.4x to 9.4x slower than
-> the addon, and pure JavaScript is about 68x to 550x slower. It is experimental
-> and unreviewed.
+> the addon, and pure JavaScript is about 21x to 71x slower than the addon. It
+> is experimental and unreviewed.
 
 That claim is narrower, checkable, and true on the current evidence. The larger
 claim is not supported by speed, maturity, review, or a proof. The `/256`
@@ -604,7 +639,7 @@ $ npm run bench
 $ npm run native:build
 $ npm run wasm:build
 $ XHA24_NO_NATIVE=1 npm run bench -- 0.3 --runs 3 --kib 64 --json
-$ XHA24_NO_ACCEL=1 npm run bench -- 0.25 --runs 3 --kib 64 --json
+$ XHA24_NO_ACCEL=1 npm run bench -- 0.5 --runs 3 --kib 64 --json
 $ npm run bitslice -- 3        # or: npm run bitslice -- --json 3
 ```
 

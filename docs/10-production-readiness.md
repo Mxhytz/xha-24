@@ -39,11 +39,11 @@ following are true. The list is deliberately conservative.
 | Area | Current state | Required for production | Status |
 |---|---|---|---|
 | External review | None | Independent cryptanalysis and code review | **Blocker** |
-| Specification | Draft plus a non-normative hash-pinned candidate (`docs/18`); still moving | Frozen normative spec with immutable test vectors | **Partial** |
+| Specification | Draft plus a non-normative hash-pinned candidate (`docs/18`), a conformance runner (`docs/19`) and a deterministic spec/vector bundle; still moving | Frozen normative spec with immutable test vectors | **Partial** |
 | Permutation evidence | MILP bounds, one-byte, two-byte and bounded three-byte integral scans, symmetry and subspace scans, fixed-delta rotational-XOR and 10-bit algebraic-degree spot checks, clustering budget | Exact round counts, boomerang and clustering analysis, bit-based integral analysis, four-byte and wider-width higher-order scans, full RX and algebraic degree | **Partial** |
 | Constant-time code | Table-free `permuteCT` and `sboxCT`; keyed modes in both implementations default to it; Rust and the optional JS addon dispatch to AES-NI at every width when the CPU supports it; without AES-NI Rust keyed modes use the plane-resident bitsliced path at 32, 64 and 128 columns, which the optional WebAssembly tier also uses (SIMD128-vectorised) for whole-message operations (no AES-NI path) | Constant-time on target platforms, verified | **Blocker** |
 | Default path | Table-free for keyed modes in both implementations, with AES-NI dispatch at all widths in Rust and the optional JS addon when the CPU has `aes`/`sse4.1`/`avx`; without those features Rust keyed modes use the plane-resident bitsliced path at every supported width (scalar table-free only for unsupported widths), and the portable WebAssembly tier runs that SIMD128 plane path for whole-message operations including hash and XOF; pure JS uses its table-free path for keyed modes and table path for hash/XOF; table path only on explicit `tableFree: false`; hash and XOF use AES-NI in Rust/addon and keep the table path in pure JS | Safe path is the default everywhere, or the unsafe path is removed | **Partial** |
-| Side-channel testing | Fixed-versus-random timing runs on one x86-64 machine for the Rust keyed and direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and tag comparison, plus the `/256` JavaScript public API (`permuteCT`, `seal`, `ctEqual`) on the native, WebAssembly and pure tiers: no class-dependent timing at 20,000 samples, positive controls detected. AES-NI is assumed data-independent, not measured. JavaScript runs were not affinity-pinned; wider public API modes, error paths, other engines and CPUs, and cache timing are untested | Timing and cache measurements on target platforms, or a hardened implementation | **Partial** |
+| Side-channel testing | Fixed-versus-random timing runs on one x86-64 machine for the Rust keyed and direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and tag comparison, plus 23 JavaScript public-API workloads: controls, `permuteCT`, `seal` and `open` at all four profiles, SIV/commit/SC at `/256`, first-versus-last tag failure at `/256` and `/1024`, and `ctEqual` on the native, WebAssembly and pure tiers. JSON runs found no class-dependent timing at 20,000 samples with positive controls detected; one wasm human `open-fail-1024` run was borderline (`t = -4.76`) and did not reproduce in a 60,000-sample repeat (`-1.88`). AES-NI is assumed data-independent, not measured. JavaScript runs were not affinity-pinned; wider SIV/commit/SC profiles, malformed frames, other error paths, other engines and CPUs, and cache timing are untested | Timing and cache measurements on target platforms, or a hardened implementation | **Partial** |
 | Known-answer vectors | 48 vectors, JS and Rust agree | Stable vectors per released version | **Partial** |
 | Differential testing | Fixed vectors, seeded property fuzzing, and 256 randomised JS versus Rust records in CI | Continuous randomised cross-implementation testing plus decoder fuzzing | **Partial** |
 | Key management | `docs/11` states a policy; the API does not enforce it | Lifetime, rotation, derivation and storage guidance, implemented | **Partial** |
@@ -51,7 +51,7 @@ following are true. The list is deliberately conservative.
 | Zeroization | Best-effort source-level wipes across Rust, native addon, WebAssembly ABI/adapter and pure JS: keys/states, built-in sink failure outputs, native output guard, zeroed wasm allocations, deallocation and failed-output wipes, adapter `finally` scratch wipes, pure-JS scratch/temp/failed-plaintext wipes; observed by tests, with explicit non-claims (`docs/17-side-channel.md` section 9) | Platform-specific guarantees, independent zeroization tooling, or an explicit bounded non-claim | **Partial** |
 | Wire format | `XHA-24-SC` has a version byte and framed nonce | Stable format with profile identifier | **Partial** |
 | API stability | `0.x`, types added, output may change | Semver with a deprecation policy | **Partial** |
-| Packaging | CJS entry, CLI, types, CI | Published artifact with a support matrix | **Partial** |
+| Packaging | CJS entry, CLI, types, CI, conformance runner and deterministic spec bundle | Published artifact with a support matrix | **Partial** |
 | Fuzzing | Deterministic property tests | Coverage-guided fuzzing on the parser and modes | **Partial** |
 | Incident process | Security policy, no embargo process | Triage, disclosure and patch process | **Partial** |
 
@@ -81,9 +81,17 @@ These are real, but none of them substitutes for review.
 - Dudect-style fixed-versus-random timing harnesses for the Rust keyed and plane
   paths and for the JavaScript API tiers, with a constant negative control and a
   synthetic leak as the positive control. The Rust all-width runs and the
-  `/256` native, WebAssembly and pure JavaScript runs at 20,000 samples found
-  no class-dependent timing on one machine; see `docs/17-side-channel.md`. They
-  are not a constant-time proof and not a cache-timing test.
+  expanded 23-workload JavaScript runs on the native, WebAssembly and pure
+  tiers at 20,000 samples found no class-dependent timing in the JSON runs on
+  one machine; one wasm human `open-fail-1024` cell was borderline and did not
+  reproduce. See `docs/17-side-channel.md`. They are not a constant-time proof
+  and not a cache-timing test.
+- A non-normative conformance candidate runner (`npm run conformance`) that
+  verifies the frozen manifest, KAT schema, Rust vector mix, splitmix64 round
+  constants and all 72 vector checks, plus a deterministic self-contained
+  specification/vector bundle verified with `npm run spec:bundle:check`. The
+  bundle is shipped in the package. See `docs/19-conformance-candidate.md`;
+  neither tool is a standard, independent conformance test or security review.
 - Deterministic property fuzzing over random lengths and profiles.
 - A randomised JavaScript-versus-Rust differential check over 256 records in
   CI, in addition to the frozen vectors.
@@ -109,8 +117,10 @@ These are real, but none of them substitutes for review.
    the designer. Positive controls and reproducible scripts make the evidence
    checkable, not independent.
 2. **The specification is not normative.** It is kept in sync with the code,
-   and [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) pins a
-   candidate snapshot by hash, but a production consumer needs a normative
+   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) pins a
+   candidate snapshot by hash, and
+   [`19-conformance-candidate.md`](19-conformance-candidate.md) adds a runner
+   and deterministic bundle, but a production consumer needs a normative
    document and vectors that do not move.
 3. **Side-channel validation is partial.** Keyed modes in both implementations
    default to a table-free path with no secret-indexed load in the source, and
@@ -118,16 +128,19 @@ These are real, but none of them substitutes for review.
    width. Without AES-NI, Rust keyed modes use the plane-resident bitsliced
    path at every supported width, and the optional WebAssembly tier has no
    AES-NI path and uses that SIMD128 plane path for whole-message operations. A
-   fixed-versus-random timing test of the Rust paths and the `/256` JavaScript
-   tiers found no class-dependent timing at 20,000 samples on one machine
-   (`docs/17-side-channel.md`), but that is not a proof, JavaScript runs were
-   not affinity-pinned, wider public API modes and error paths are untimed, and
-   there is no cache-timing test. Other CPUs and engines, the WebAssembly
-   runtime and JIT on other engines, and masked implementations remain outside
-   the argument. Best-effort source-level zeroization exists across the tiers
-   (see the gap matrix and `docs/17-side-channel.md` section 9), but it does not
-   provide an exhaustive-erasure guarantee for compiler, register, allocator or
-   engine copies.
+   fixed-versus-random timing test of the Rust paths and 23 JavaScript
+   public-API workloads across four profiles found no class-dependent timing at
+   20,000 samples on one machine in the JSON runs (`docs/17-side-channel.md`);
+   one wasm human `open-fail-1024` cell was borderline and did not reproduce in
+   a targeted 60,000-sample repeat. That is not a proof, JavaScript runs were
+   not affinity-pinned, wider SIV/commit/SC profiles, malformed frames and
+   other error paths are untimed, and there is no cache-timing test. Other CPUs
+   and engines, the WebAssembly runtime and JIT on other engines, and masked
+   implementations remain outside the argument. Best-effort source-level
+   zeroization exists across the tiers (see the gap matrix and
+   `docs/17-side-channel.md` section 9), but it does not provide an
+   exhaustive-erasure guarantee for compiler, register, allocator or engine
+   copies.
 4. **No enforced key management.** `docs/11` states a policy, but the API takes
    raw keys and nonces and does not implement lifetimes, rotation, derivation or
    storage. A deployment must build that envelope and have it reviewed.

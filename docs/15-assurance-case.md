@@ -1,6 +1,6 @@
 # Assurance case
 
-Status: internal assurance case, 2026-12-12. It does not claim independent
+Status: internal assurance case, updated 2026-12-22. It does not claim independent
 assurance and it does not change the project label: **experimental, unreviewed,
 do not protect real data with this.**
 
@@ -41,6 +41,7 @@ design is ready for use.
 | 7 | Bounds, witnesses and KATs agree | `analysis/verify_evidence.js` | `npm run evidence` |
 | 8 | The optional JS addon agrees with pure JS and rejects tampered tags | `native/`, `tests/native.test.js` | `npm run native:build`, `npm test` |
 | 8b | The optional WebAssembly tier agrees with pure JS and rejects tampered tags | `wasm/`, `tests/wasm.test.js` | `npm run wasm:build`, `npm test` |
+| 9 | The frozen candidate manifest, KAT/Rust vector schemas, derived round constants, all 72 vector checks and the deterministic specification bundle agree | `scripts/conformance.js`, `scripts/spec-bundle.js`, `analysis/spec-bundle-0.2.0-candidate.4.json`, `docs/19-conformance-candidate.md` | `npm run conformance`, `npm run spec:bundle:check` |
 
 Each step is independent of the one that produced the result it checks, with one
 exception. The witness verifier does not import the solver, the MDS test does not
@@ -66,10 +67,11 @@ project, so it checks specification-to-vector consistency, not independence.
 | A11 | Clustering and even-split boomerang budgets are large | Arithmetic | `docs/06-cryptanalysis.md` sections 7d and 7e | Existence of the required clusters is unproven |
 | A12 | SIV, commitment and `XHA-24-SC` reduce to the stated assumptions | Argued | `docs/07-mode-security.md` | Conditional on an ideal permutation; multi-user cases open |
 | A13 | Keyed modes avoid secret-indexed table loads by default, and Rust and the optional JS addon dispatch to AES-NI at every width when the CPU supports it; without AES-NI Rust keyed modes use the plane-resident bitsliced path at every supported width and the optional WebAssembly tier uses that SIMD128-vectorised path for whole-message operations | Tested | JavaScript and Rust tests; `tests/native.test.js`; `tests/wasm.test.js`; scalar table-free remains only for unsupported widths; pure JS uses its table-free path | Not a constant-time guarantee; AES-NI is assumed data-independent; the WebAssembly tier has no AES-NI path, requires SIMD128 or falls back to pure JS, and wipes used linear-memory scratch per adapter call as best-effort cleanup (A13c) |
-| A13b | Fixed-versus-random timing tests show no class-dependent timing at 20,000 samples in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or the `/256` JavaScript API workloads on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.*` (all-width Rust), `analysis/timing-js-native-r1.*`, `analysis/timing-js-wasm-r1.*`, `analysis/timing-js-pure-r1.*` (JavaScript tiers); historical `analysis/timing-r3.*` (AES-NI `/256`) and `analysis/timing-r2.*` (plane `/256`) | One CPU and input model; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API timed only at `/256` (`permuteCT`, `seal`, `ctEqual`), not wider modes or error paths; r4 positive control `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`; JavaScript positive controls 127.07 to 411.90, largest real `abs(t) = 2.47`; the table path's null result is not safety; no cache test; engine/JIT timing included but not a constant-time guarantee; AES-NI is assumed data-independent |
+| A13b | Fixed-versus-random timing tests show no class-dependent timing at 20,000 samples in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or 23 JavaScript API workloads on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.*` (all-width Rust), `analysis/timing-js-native-r2.*`, `analysis/timing-js-wasm-r2.*`, `analysis/timing-js-pure-r2.*` (JavaScript tiers, 23 workloads), targeted `analysis/timing-js-wasm-open-fail-1024-r2.json`; historical `analysis/timing-r3.*` (AES-NI `/256`), `analysis/timing-r2.*` (plane `/256`) and `analysis/timing-js-*-r1.*` | One CPU and input model; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API covers controls, `permuteCT`, `seal`, `open` at all four profiles, `open-fail` first-versus-last tag byte at `/256` and `/1024`, SIV/commit/SC at `/256` and `ctEqual`, not wider SIV/commit/SC profiles, malformed frames or other error paths; r4 positive control `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`; JavaScript positive controls 127.07 to 411.90, largest real JSON `abs(t)` 2.73 native, 1.94 wasm, 1.92 pure; wasm human `open-fail-1024` `t = -4.76` was borderline and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`); the table path's null result is not safety; no cache test; engine/JIT timing included but not a constant-time guarantee; AES-NI is assumed data-independent |
 | A13c | Built-in paths perform best-effort zeroization and scratch cleanup across Rust, native addon, WebAssembly ABI/JS adapter and pure JavaScript | Tested | `docs/17-side-channel.md` section 9; `tests/wipe.test.js`, `tests/wasm.test.js`, Rust unit tests and native `OutputGuard` tests; `npm test` | Source-level volatile/fill wipes observed at tested call sites, not exhaustive erasure or constant-time evidence; compiler temporaries, registers, allocator copies, JS/wasm engine internals, successful outputs and caller-owned inputs remain outside; custom `ByteSink` sinks must wipe/discard unauthenticated output themselves; no formal memory-hardening tool |
 | A14 | The evidence artifacts do not contradict each other | Tested | `analysis/verify_evidence.js` | Internal consistency only |
 | A14b | The packed artifact keeps every relative Markdown link | Tested | `scripts/check-pack.js` | Link integrity only |
+| A14c | The non-normative conformance runner and deterministic specification bundle agree with the pinned manifest and vectors | Tested | `scripts/conformance.js`, `scripts/spec-bundle.js`, `tests/conformance.test.js`, `docs/19-conformance-candidate.md`; `npm run conformance`, `npm run spec:bundle:check` | Internal consistency and packaging only; the same project wrote the specification, vectors and implementations; not a standard, independent conformance test or review |
 | A15 | External review, standardisation and deployment history | Open | None | The largest gap |
 
 ## 5. Assumptions that are not discharged
@@ -102,21 +104,27 @@ project, so it checks specification-to-vector consistency, not independence.
 - No independent cryptanalysis exists. No external reviewer has examined the
   permutation or the modes.
 - The specification is non-normative. A hash-pinned candidate exists
-  (`docs/18-spec-freeze-candidate.md`), but it is not a standard and has not
-  been reviewed.
+  (`docs/18-spec-freeze-candidate.md`), with a non-normative conformance runner
+  and deterministic bundle (`docs/19-conformance-candidate.md`), but it is not
+  a standard and has not been reviewed; the runner and bundle are internal
+  consistency and packaging checks.
 - The table-free path is not verified constant-time. A fixed-versus-random
   timing test found no evidence at 20,000 samples on one machine
   (`docs/17-side-channel.md`), covering the Rust keyed and direct plane paths
-  at 32, 64 and 128 columns and the `/256` JavaScript public API on the native,
-  WebAssembly and pure tiers. That is not a proof: the JavaScript public API
-  screen covers only `permuteCT`, `seal` and `ctEqual` at `/256`, the wider
-  whole-message and error paths are untimed, the JavaScript runs were not
-  affinity-pinned, other CPUs and engines are untested, and no cache-timing,
-  power or fault test has been run. The WebAssembly tier runs SIMD128 software
-  code whose engine/JIT timing is part of the measurement but not a constant-time
-  guarantee. Built-in paths perform best-effort zeroization and scratch cleanup
-  (A13c), including wiping the used WebAssembly linear-memory scratch region in
-  a `finally` block, but that is not exhaustive erasure.
+  at 32, 64 and 128 columns and 23 JavaScript public-API workloads on the
+  native, WebAssembly and pure tiers (`permuteCT`, `seal` and `open` at all four
+  profiles, `open-fail` first-versus-last tag byte at `/256` and `/1024`,
+  SIV/commit/SC at `/256`, `ctEqual` and controls). That is not a proof: wider
+  SIV/commit/SC profiles, malformed frames and most error paths are untimed,
+  the JavaScript runs were not affinity-pinned, other CPUs and engines are
+  untested, and no cache-timing, power or fault test has been run. One wasm
+  human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
+  reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
+  (`-1.88`). The WebAssembly tier runs SIMD128 software code whose engine/JIT
+  timing is part of the measurement but not a constant-time guarantee.
+  Built-in paths perform best-effort zeroization and scratch cleanup (A13c),
+  including wiping the used WebAssembly linear-memory scratch region in a
+  `finally` block, but that is not exhaustive erasure.
 - Cluster existence, asymmetric boomerang splits and bit-based integral
   analysis are open.
 - The C++ backend cannot close the tight cardinality instances in reasonable
@@ -126,6 +134,7 @@ project, so it checks specification-to-vector consistency, not independence.
 ## 7. What would falsify the internal case
 
 - `npm run evidence` reports a contradiction.
+- `npm run conformance` or `npm run spec:bundle:check` fails on the frozen manifest, vector schema, derived constants, vector check or bundle bytes.
 - A witness fails `analysis/verify_trail.js`.
 - The MDS or branch-number test fails.
 - The JavaScript and Rust implementations diverge on a KAT or differential
@@ -141,7 +150,9 @@ The sequence is the same as in `docs/12-security-comparison.md` section 7:
 
 1. Freeze a normative specification and publish immutable vectors. A
    non-normative hash-pinned candidate exists in
-   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md); the normative
+   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md), with an
+   internal conformance runner and deterministic bundle in
+   [`19-conformance-candidate.md`](19-conformance-candidate.md); the normative
    freeze remains open.
 2. Obtain independent cryptanalysis of the permutation and the modes.
 3. Extend the integral, rotational-XOR, algebraic-degree, clustering and
@@ -149,9 +160,9 @@ The sequence is the same as in `docs/12-security-comparison.md` section 7:
 4. Extend timing measurements to wider public API modes, error paths, other
    CPUs, JavaScript engines and WebAssembly runtimes, add cache, power and
    fault tests, and close the remaining implementation gaps. The Rust keyed
-   and plane paths at all widths and the `/256` JavaScript tiers now have
-   fixed-versus-random records in `docs/17-side-channel.md`; the rest remains
-   open.
+   and plane paths at all widths and 23 JavaScript public-API workloads on the
+   native, WebAssembly and pure tiers now have fixed-versus-random records in
+   `docs/17-side-channel.md`; the rest remains open.
 5. Close the multi-user and nonce-misuse arguments for the modes.
 6. Publish the results, including the negative ones, and wait for attack.
 7. Accumulate time without a break.
@@ -164,6 +175,8 @@ evidence harder to fool by accident; they do not make it independent.
 ```console
 npm test
 npm run evidence
+npm run conformance
+npm run spec:bundle:check
 npm run check
 npm run rust:test
 npm run rust:kat
@@ -171,9 +184,12 @@ npm run diff
 python analysis/test_run_bounds.py
 ```
 
-`npm run verify` runs the JavaScript tests, the evidence audit, the repository
-check and the Rust cross-checks. `npm run evidence` is the fast audit of the
-recorded bounds, witnesses, partition floors and frozen vectors.
+`npm run verify` runs the JavaScript tests, the evidence audit, the conformance
+runner, the bundle check, the repository and package checks, the mutation smoke
+test, the Python reference tests, the bounds tests, the Rust tests and KAT, and
+the randomised differential check. `npm run evidence` is the fast audit of the
+recorded bounds, witnesses, partition floors and frozen vectors. These are
+internal consistency checks, not external review.
 
 ## 10. Change control
 

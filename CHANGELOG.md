@@ -18,6 +18,52 @@ may change output bytes and therefore every frozen vector.
 
 ### Changed
 
+- Added a non-normative conformance candidate runner and deterministic
+  specification bundle on 2026-12-22 with no change to output bytes, KATs,
+  frozen vectors, profiles or round counts. `scripts/conformance.js`
+  (`npm run conformance`, `--impl`, `--json`) verifies the three-hash manifest
+  in `docs/18-spec-freeze-candidate.md`, the `tests/kat.json` schema and
+  profile coverage, the 48-record Rust vector mix, the splitmix64 round
+  constants and all 48 operation vectors (72 vector checks). `scripts/spec-bundle.js`
+  (`npm run spec:bundle`, `npm run spec:bundle:check`) builds and verifies the
+  deterministic `xha-24-spec-bundle/1` artifact
+  `analysis/spec-bundle-0.2.0-candidate.4.json` (99,264 bytes, SHA-256
+  `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`), now
+  included in the npm package. Added `docs/19-conformance-candidate.md` and
+  `tests/conformance.test.js` (9 tests); `npm test` now runs 239 tests and
+  `npm run verify` includes both new checks. These are internal consistency and
+  packaging checks, not a standard, independent conformance test, security
+  review or constant-time test.
+- Extended the JavaScript timing harness on 2026-12-22 to 23 workloads without
+  changing the crypto core or any output: controls, `permute-keyed*` and
+  `seal`/`open` at all four profiles, `open-fail-{256,1024}` (first vs last tag
+  byte flipped), SIV/commit/SC seal/open at `/256`, and `ct-eq`. Recorded
+  human and JSON runs for the native, WebAssembly and pure tiers
+  (`analysis/timing-js-*-r2.{txt,json}`; JSON schema adds top-level `profiles`
+  and per-result `profile`/`cols`/`rounds`). Positive controls were detected in
+  all six runs (`smallest abs(t) = 197.07`), the negative control stayed below
+  `1.17`, and all JSON real-workload cells were `no evidence` (largest real
+  `abs(t)` 2.73 native, 1.94 wasm, 1.92 pure). The wasm human `open-fail-1024`
+  cell was borderline (`t = -4.76`) and did not reproduce in the JSON run
+  (`1.25`) or a targeted 60,000-sample repeat
+  (`analysis/timing-js-wasm-open-fail-1024-r2.json`, `t = -1.88`); it is
+  recorded as non-reproduced, not as proof of constant-time execution. Updated
+  `docs/17-side-channel.md`, `docs/09-comparison.md`,
+  `docs/10-production-readiness.md`, the evidence and assurance documents.
+- Optimised the pure-JavaScript table-free `mixColumnsPlanes` in
+  `src/permutation.js` on 2026-12-22 to load each 32-column chunk once into
+  locals and write all eight output planes in one pass. Output bytes, KATs,
+  profiles, round counts and frozen vectors are unchanged. The 64 KiB
+  benchmark `analysis/bench-js-pure-r2.json` (0.5 s samples) records keyed modes
+  about 5% to 57% above `analysis/bench-js-pure-r1.json` (0.25 s samples;
+  shared-host load moved the unchanged hash table-path control down from 10.4
+  to 8.70 MiB/s): `seal-256` 5.84 to 6.12, `seal-512` 3.15 to 3.47,
+  `seal-1024` 1.29 to 1.82 and `seal-256h` 1.88 to 2.82 MiB/s. Pure JavaScript
+  is now about 5.4x to 9.2x slower than the WebAssembly tier and 21x to 71x
+  slower than the native addon on this machine; it remains far below the
+  400 MiB/s target. The pure timing r2 run is consistent (`permute-keyed` about
+  9.2 us in JSON vs 11.5 us in the r1 human pass), but these are single-run
+  shared-host measurements, not a controlled speed claim.
 - Hardened secret cleanup on 2026-12-21 without changing output bytes, KATs,
   differential records, frozen vectors, profiles or round counts. Rust now has
   volatile-store wipe helpers (`rust/src/wipe.rs`) with a compiler fence;
@@ -35,7 +81,7 @@ may change output bytes and therefore every frozen vector.
   tags/commitments, temporary outputs and failed-open plaintexts in `finally`
   blocks without wiping caller inputs. Added `tests/wipe.test.js`, wasm
   ABI/adapter wipe tests (using the internal `_createBackend` test hook), Rust
-  mode/sink/wipe tests and native `OutputGuard` tests; the suite now has 227
+  mode/sink/wipe tests and native `OutputGuard` tests; the suite then had 227
   tests (226 pass and 1 skipped without the native addon). The rebuilt
   `wasm/xha24_wasm.wasm` is 104,531 bytes (SHA-256
   `8727570c220417dbfa57279f074c0785eb6a9b4c2cc5ebbe8e6682cbe4327f94`, 15

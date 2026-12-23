@@ -124,12 +124,16 @@ markers `0x11`, `0x12`, `0x13`.
   no truncated-tag variant is exposed for measurement.
 - **Side channels.** Fixed-versus-random timing tests at 20,000 samples found
   no class-dependent timing on one machine for the Rust keyed and direct plane
-  paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and
-  tag comparison, and the `/256` JavaScript public API (`permuteCT`, `seal`,
-  `ctEqual`) on the native, WebAssembly and pure tiers (`docs/17-side-channel.md`).
-  They are not a proof: cache timing is untested, wider public API modes and
-  error paths are untimed, the JavaScript runs were not affinity-pinned, other
-  CPUs and engines are untested, AES-NI is assumed data-independent rather than
+  paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and tag
+  comparison, and 23 JavaScript public-API workloads on the native, WebAssembly
+  and pure tiers (controls, `permuteCT`, `seal` and `open` at all four profiles,
+  `open-fail` at `/256` and `/1024`, SIV/commit/SC at `/256`, and `ctEqual`;
+  `docs/17-side-channel.md`). One wasm human `open-fail-1024` cell was
+  borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
+  targeted 60,000-sample repeat (`-1.88`). They are not a proof: cache timing
+  is untested, wider SIV/commit/SC profiles, malformed frames and other error
+  paths are untimed, the JavaScript runs were not affinity-pinned, other CPUs
+  and engines are untested, AES-NI is assumed data-independent rather than
   tested, and the pure-JS `hash`/`xof` paths still default to the table path.
   Best-effort zeroization and scratch cleanup exist across tiers but are not an
   exhaustive-erasure guarantee (`docs/17-side-channel.md` section 9).
@@ -148,6 +152,7 @@ markers `0x11`, `0x12`, `0x13`.
 | Domain separation with broken positive control | 1 |
 | Length-extension positive control and sponge state check | 1 |
 
-Total: 17 tests. The suite total is now 227, including seven optional
-WebAssembly tier tests in `tests/wasm.test.js` and two pure-JavaScript wipe tests
-in `tests/wipe.test.js`.
+Total: 17 tests. The suite total is now 239, including seven optional
+WebAssembly tier tests in `tests/wasm.test.js`, two pure-JavaScript wipe tests
+in `tests/wipe.test.js` and nine non-normative conformance runner and
+specification-bundle tests in `tests/conformance.test.js`.

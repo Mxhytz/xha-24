@@ -17,12 +17,20 @@
  * trimmed per-sample times. The positive control does twice the arithmetic
  * work for class 1; the negative control does the same work for both classes.
  *
- * Workloads, all on the `/256` profile (cols = 32, 24 rounds):
+ * Workloads:
  *   - `control-constant`: fixed arithmetic loop, both classes.
  *   - `control-leaky`: twice the arithmetic loop for class 1.
- *   - `permute-keyed`: `api.permuteCT` on a fixed or random 128-byte state.
- *   - `seal-256`: `api.seal` on a fixed or random key, nonce, AD and 64-byte
- *     message, including wrapper, dispatch, copying and output allocation.
+ *   - `permute-keyed` and `permute-keyed-{256h,512,1024}`: `api.permuteCT` on a
+ *     fixed or random state at each profile.
+ *   - `seal-{256,256h,512,1024}`: `api.seal` on fixed or random key, nonce, AD
+ *     and 64-byte message, including wrapper, dispatch, copying and allocation.
+ *   - `open-{256,256h,512,1024}`: `api.open` on fixed or random valid sealed
+ *     inputs and the same public wrapper.
+ *   - `open-fail-{256,1024}`: `api.open` with a valid ciphertext whose tag is
+ *     flipped at the first versus the last tag byte; both classes must return
+ *     null. This screens failure handling for failure-position timing.
+ *   - `siv-seal-256`, `siv-open-256`, `commit-seal-256`, `commit-open-256`,
+ *     `sc-seal-256`, `sc-open-256`: the other public keyed modes at `/256`.
  *   - `ct-eq`: `api.ctEqual` on equal versus one-bit-different 32-byte tags,
  *     100 calls per sample.
  *
@@ -39,8 +47,6 @@ const os = require('node:os');
 const xha = require('../src');
 const native = require('../src/native');
 
-const COLS = 32;
-const ROUNDS = 24;
 const TAG_LEN = 32;
 const MESSAGE_LEN = 64;
 const AD_LEN = 16;
@@ -67,7 +73,18 @@ Usage: node scripts/timing-js.js [options]
   --self-test       run the controls and fail if the synthetic leak is missed
   -h, --help        show this help
 
-Workloads: control-constant, control-leaky, permute-keyed, seal-256, ct-eq
+Workloads:
+  control-constant, control-leaky,
+  permute-keyed, permute-keyed-256h, permute-keyed-512, permute-keyed-1024,
+  seal-256, seal-256h, seal-512, seal-1024,
+  open-256, open-256h, open-512, open-1024,
+  open-fail-256, open-fail-1024,
+  siv-seal-256, siv-open-256, commit-seal-256, commit-open-256,
+  sc-seal-256, sc-open-256, ct-eq
+
+The open-fail workloads compare a tag flipped at the first versus the last tag
+byte, with the plaintext and every other byte identical. They screen the
+failure path for failure-position timing; both classes return null.
 
 Tier selection is by environment:
   default            native addon when present, otherwise WebAssembly or pure
@@ -205,6 +222,21 @@ function fixedBytes(len, multiplier, addend) {
   return out;
 }
 
+function stringSeed(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function sameBytes(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
 // ---------------------------------------------------------------------------
 // Statistics
 // ---------------------------------------------------------------------------
@@ -281,6 +313,9 @@ function summarize(zero, one) {
 class ControlConstant {
   constructor() {
     this.name = 'control-constant';
+    this.profile = null;
+    this.cols = null;
+    this.rounds = null;
     this.seed = 0x01234567;
     this.work = this.seed;
     this.scratch = new Int32Array(32);
@@ -307,6 +342,9 @@ class ControlConstant {
 class ControlLeaky {
   constructor() {
     this.name = 'control-leaky';
+    this.profile = null;
+    this.cols = null;
+    this.rounds = null;
     this.seed = 0x01234567;
     this.secret = false;
     this.work = this.seed;
@@ -333,28 +371,44 @@ class ControlLeaky {
   }
 }
 
+const PROFILE_NAMES = ['256', '256h', '512', '1024'];
+const WIDE_PROFILE_NAMES = ['256h', '512', '1024'];
+
+function profileInfo(profile) {
+  const p = xha.PROFILES[profile];
+  if (!p) throw new Error(`unknown profile: ${profile}`);
+  return p;
+}
+
 class PermuteKeyedWorkload {
-  constructor() {
-    this.name = 'permute-keyed';
-    this.fixed = fixedBytes(4 * COLS, 37, 11);
-    const rng = new Rng(0xc0ffee12);
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    const stateLen = 4 * p.cols;
+    this.name = profile === '256' ? 'permute-keyed' : `permute-keyed-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    this.fixed = fixedBytes(stateLen, 37, 11);
+    const rng = new Rng(0xc0ffee12 ^ stringSeed(this.name));
     this.random = [];
-    for (let i = 0; i < 64; i++) this.random.push(bytesFromRng(rng, 4 * COLS));
-    this.work = new Uint8Array(4 * COLS);
+    for (let i = 0; i < 64; i++) this.random.push(bytesFromRng(rng, stateLen));
+    this.work = new Uint8Array(stateLen);
   }
 
   prepare(cls, rng) {
-    // Touch both pools for both classes so the class changes the bytes in the
-    // common working buffer, not which source address is read.
     const idx = rng.nextIndex(this.random.length);
-    const randomSrc = this.random[idx];
     const fixedSrc = this.fixed;
-    const src = cls ? randomSrc : fixedSrc;
-    this.work.set(src);
+    const randomSrc = this.random[idx];
+    // Touch both pools in the same order for both classes, then leave the
+    // selected bytes in the common working buffer. The timed call reads only
+    // `this.work`, whose address is class-independent.
+    this.work.set(fixedSrc);
+    this.work.set(randomSrc);
+    this.work.set(cls ? randomSrc : fixedSrc);
   }
 
   run() {
-    xha.permuteCT(this.work, COLS, ROUNDS);
+    xha.permuteCT(this.work, this.cols, this.rounds);
     let acc = 0;
     const w = this.work;
     for (let i = 0; i < w.length; i++) acc ^= w[i];
@@ -362,64 +416,195 @@ class PermuteKeyedWorkload {
   }
 }
 
-function sealInputsFromRng(rng) {
+function fixedInput(p) {
   return {
-    key: bytesFromRng(rng, COLS),
-    nonce: bytesFromRng(rng, COLS),
+    key: fixedBytes(p.keyBytes, 29, 7),
+    nonce: fixedBytes(p.nonceBytes, 31, 13),
+    ad: fixedBytes(AD_LEN, 17, 3),
+    msg: fixedBytes(MESSAGE_LEN, 19, 5),
+  };
+}
+
+function randomInput(rng, p) {
+  return {
+    key: bytesFromRng(rng, p.keyBytes),
+    nonce: bytesFromRng(rng, p.nonceBytes),
     ad: bytesFromRng(rng, AD_LEN),
     msg: bytesFromRng(rng, MESSAGE_LEN),
   };
 }
 
-class SealWorkload {
-  constructor() {
-    this.name = 'seal-256';
-    this.fixed = {
-      key: fixedBytes(COLS, 29, 7),
-      nonce: fixedBytes(COLS, 31, 13),
-      ad: fixedBytes(AD_LEN, 17, 3),
-      msg: fixedBytes(MESSAGE_LEN, 19, 5),
-    };
-    const rng = new Rng(0x5ea1c0de);
+function copyInput(dst, src) {
+  dst.key.set(src.key);
+  dst.nonce.set(src.nonce);
+  dst.ad.set(src.ad);
+  dst.msg.set(src.msg);
+  if (dst.sealed !== undefined) dst.sealed.set(src.sealed);
+}
+
+const SEAL_OF = {
+  seal: 'seal',
+  open: 'seal',
+  'siv-seal': 'siv-seal',
+  'siv-open': 'siv-seal',
+  'commit-seal': 'commit-seal',
+  'commit-open': 'commit-seal',
+  'sc-seal': 'sc-seal',
+  'sc-open': 'sc-seal',
+};
+
+const OPEN_MODES = new Set(['open', 'siv-open', 'commit-open', 'sc-open']);
+
+function sealOnce(sealMode, profile, inp) {
+  switch (sealMode) {
+    case 'seal':
+      return xha.seal(profile, inp.key, inp.nonce, inp.ad, inp.msg);
+    case 'siv-seal':
+      return xha.sivSeal(profile, inp.key, inp.nonce, inp.ad, inp.msg);
+    case 'commit-seal':
+      return xha.commitSeal(profile, inp.key, inp.nonce, inp.ad, inp.msg);
+    case 'sc-seal':
+      return xha.scSeal(profile, inp.key, inp.ad, inp.msg, { nonce: inp.nonce });
+    default:
+      throw new Error(`unknown seal mode: ${sealMode}`);
+  }
+}
+
+function openOnce(mode, profile, inp) {
+  switch (mode) {
+    case 'open':
+      return xha.open(profile, inp.key, inp.nonce, inp.ad, inp.sealed);
+    case 'siv-open':
+      return xha.sivOpen(profile, inp.key, inp.nonce, inp.ad, inp.sealed);
+    case 'commit-open':
+      return xha.commitOpen(profile, inp.key, inp.nonce, inp.ad, inp.sealed);
+    case 'sc-open':
+      return xha.scOpen(profile, inp.key, inp.ad, inp.sealed);
+    default:
+      throw new Error(`unknown open mode: ${mode}`);
+  }
+}
+
+class ModeWorkload {
+  constructor(mode, profile) {
+    const p = profileInfo(profile);
+    this.name = `${mode}-${profile}`;
+    this.mode = mode;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    this.isOpen = OPEN_MODES.has(mode);
+    this.fixed = fixedInput(p);
+    const rng = new Rng(stringSeed(this.name));
     this.random = [];
-    for (let i = 0; i < 64; i++) this.random.push(sealInputsFromRng(rng));
+    for (let i = 0; i < 64; i++) this.random.push(randomInput(rng, p));
+    if (this.isOpen) {
+      const sealMode = SEAL_OF[mode];
+      this.fixed.sealed = sealOnce(sealMode, profile, this.fixed);
+      for (let i = 0; i < this.random.length; i++) {
+        this.random[i].sealed = sealOnce(sealMode, profile, this.random[i]);
+      }
+      const check = openOnce(mode, profile, this.fixed);
+      if (check === null || !sameBytes(check, this.fixed.msg)) {
+        throw new Error(`${this.name}: fixed vector does not round-trip`);
+      }
+    }
     // Copy every input into one set of buffers so that the two classes use the
     // same addresses. Selecting preallocated objects directly would confound
     // the class with heap layout, which matters at native-tier speed.
     this.current = {
-      key: new Uint8Array(COLS),
-      nonce: new Uint8Array(COLS),
+      key: new Uint8Array(p.keyBytes),
+      nonce: new Uint8Array(p.nonceBytes),
       ad: new Uint8Array(AD_LEN),
       msg: new Uint8Array(MESSAGE_LEN),
     };
+    if (this.isOpen) {
+      this.current.sealed = new Uint8Array(this.fixed.sealed.length);
+    }
   }
 
   prepare(cls, rng) {
-    // Touch both pools for both classes. The class then changes the bytes
-    // copied into the common working buffers, not which pool is read, so a
-    // pending source load cannot be mistaken for a data-dependent cost.
+    // Touch both pools in the same order for both classes, then copy the
+    // selected bytes into the common buffers. The timed call reads only
+    // `this.current`, whose addresses are class-independent.
     const idx = rng.nextIndex(this.random.length);
-    const randomSrc = this.random[idx];
     const fixedSrc = this.fixed;
-    const src = cls ? randomSrc : fixedSrc;
-    this.current.key.set(src.key);
-    this.current.nonce.set(src.nonce);
-    this.current.ad.set(src.ad);
-    this.current.msg.set(src.msg);
+    const randomSrc = this.random[idx];
+    copyInput(this.current, fixedSrc);
+    copyInput(this.current, randomSrc);
+    copyInput(this.current, cls ? randomSrc : fixedSrc);
   }
 
   run() {
     const inp = this.current;
-    const out = xha.seal('256', inp.key, inp.nonce, inp.ad, inp.msg);
-    let acc = 0;
-    for (let i = 0; i < out.length; i++) acc ^= out[i];
-    SINK[0] = (SINK[0] ^ acc) | 0;
+    if (this.isOpen) {
+      const out = openOnce(this.mode, this.profile, inp);
+      let acc = out === null ? -1 : 0;
+      if (out !== null) {
+        for (let i = 0; i < out.length; i++) acc ^= out[i];
+      }
+      SINK[0] = (SINK[0] ^ acc) | 0;
+    } else {
+      const out = sealOnce(SEAL_OF[this.mode], this.profile, inp);
+      let acc = 0;
+      for (let i = 0; i < out.length; i++) acc ^= out[i];
+      SINK[0] = (SINK[0] ^ acc) | 0;
+    }
+  }
+}
+
+class OpenFailWorkload {
+  constructor(profile = '256') {
+    const p = profileInfo(profile);
+    this.name = `open-fail-${profile}`;
+    this.profile = profile;
+    this.cols = p.cols;
+    this.rounds = p.rounds;
+    const inp = fixedInput(p);
+    const sealed = xha.seal(profile, inp.key, inp.nonce, inp.ad, inp.msg);
+    this.sealed = sealed;
+    this.tagStart = sealed.length - p.tagBytes;
+    this.current = {
+      key: inp.key.slice(),
+      nonce: inp.nonce.slice(),
+      ad: inp.ad.slice(),
+      sealed: new Uint8Array(sealed.length),
+    };
+    // Validate both failure positions in the constructor so the timed call is
+    // known to take the rejection path for both classes.
+    const first = sealed.slice();
+    first[this.tagStart] ^= 1;
+    const last = sealed.slice();
+    last[sealed.length - 1] ^= 1;
+    if (xha.open(profile, inp.key, inp.nonce, inp.ad, first) !== null) {
+      throw new Error(`${this.name}: first-tag-byte flip did not fail`);
+    }
+    if (xha.open(profile, inp.key, inp.nonce, inp.ad, last) !== null) {
+      throw new Error(`${this.name}: last-tag-byte flip did not fail`);
+    }
+  }
+
+  prepare(cls) {
+    // Class 0 flips the first tag byte; class 1 flips the last tag byte. Both
+    // use the same sealed buffer and every other byte is identical.
+    this.current.sealed.set(this.sealed);
+    const pos = cls ? this.sealed.length - 1 : this.tagStart;
+    this.current.sealed[pos] ^= 1;
+  }
+
+  run() {
+    const c = this.current;
+    const out = xha.open(this.profile, c.key, c.nonce, c.ad, c.sealed);
+    SINK[0] = (SINK[0] ^ (out === null ? 1 : 0)) | 0;
   }
 }
 
 class CtEqWorkload {
   constructor() {
     this.name = 'ct-eq';
+    this.profile = null;
+    this.cols = null;
+    this.rounds = null;
     this.a = fixedBytes(TAG_LEN, 29, 7);
     this.tag = new Uint8Array(TAG_LEN);
   }
@@ -488,7 +673,7 @@ function printHuman(cfg, results) {
     `samples=${cfg.samples} warmup=${cfg.warmup} batch=${cfg.batch} ` +
       `seed=0x${cfg.seed.toString(16).padStart(8, '0')} ` +
       `trim=${(TRIM_FRACTION * 100).toFixed(0)}% platform=${process.platform} ` +
-      `arch=${process.arch} tier=${native.mode}`,
+      `arch=${process.arch} tier=${native.mode} profiles=${PROFILE_NAMES.join(',')}`,
   );
   console.log(`node=${process.version} cpu=${cpuModel()}`);
   if (cfg.label) console.log(`label=${cfg.label}`);
@@ -509,10 +694,12 @@ function printHuman(cfg, results) {
   console.log();
   console.log('|t| >= 10: timing depends on the class; 4.5 <= |t| < 10: suspicious;');
   console.log('|t| < 4.5: no evidence at this sample size. Means are 1% trimmed.');
-  console.log('All workloads use the /256 profile (cols 32, 24 rounds). The public');
-  console.log('API calls include JavaScript wrapper, dispatch and copy cost. This');
-  console.log('is not a cache test or a constant-time proof; the WebAssembly and');
-  console.log('native tiers run inside Node, so engine and JIT timing is included.');
+  console.log('Workload names encode the profile: 256, 256h, 512, 1024.');
+  console.log('open-fail-* compares a tag flipped at the first versus the last tag byte;');
+  console.log('both classes must return null. The public API calls include JavaScript');
+  console.log('wrapper, dispatch and copy cost. This is not a cache test or a');
+  console.log('constant-time proof; the WebAssembly and native tiers run inside Node,');
+  console.log('so engine and JIT timing is included.');
 }
 
 function printJson(cfg, results) {
@@ -524,19 +711,31 @@ function printJson(cfg, results) {
   console.log(`  "arch": "${jsonEscape(process.arch)}",`);
   console.log(`  "cpu": "${jsonEscape(cpuModel())}",`);
   console.log(`  "tier": "${jsonEscape(native.mode)}",`);
-  console.log('  "profile": "256",');
-  console.log(`  "cols": ${COLS},`);
-  console.log(`  "rounds": ${ROUNDS},`);
+  console.log('  "profiles": [');
+  PROFILE_NAMES.forEach((profile, i) => {
+    const p = xha.PROFILES[profile];
+    console.log(
+      `    {"profile": "${profile}", "cols": ${p.cols}, "rounds": ${p.rounds}}` +
+        `${i + 1 < PROFILE_NAMES.length ? ',' : ''}`,
+    );
+  });
+  console.log('  ],');
   console.log(`  "samples": ${cfg.samples},`);
   console.log(`  "warmup": ${cfg.warmup},`);
   console.log(`  "batch": ${cfg.batch},`);
   console.log(`  "seed": "${seed}",`);
   console.log(`  "trim_fraction": ${TRIM_FRACTION},`);
   console.log('  "results": [');
-  results.forEach(({ name, summary }, i) => {
+  results.forEach(({ name, profile, cols, rounds, summary }, i) => {
     const t = Number.isFinite(summary.t) ? summary.t.toFixed(6) : 'null';
+    const profileJson = profile === null ? 'null' : `"${jsonEscape(profile)}"`;
+    const colsJson = cols === null ? 'null' : String(cols);
+    const roundsJson = rounds === null ? 'null' : String(rounds);
     console.log('    {');
     console.log(`      "name": "${jsonEscape(name)}",`);
+    console.log(`      "profile": ${profileJson},`);
+    console.log(`      "cols": ${colsJson},`);
+    console.log(`      "rounds": ${roundsJson},`);
     console.log(`      "n0": ${summary.n0},`);
     console.log(`      "n1": ${summary.n1},`);
     console.log(`      "mean0_ns": ${summary.mean0.toFixed(3)},`);
@@ -564,13 +763,31 @@ function main() {
   }
 
   const wants = (name) => cfg.only.length === 0 || cfg.only.some((needle) => name.includes(needle));
-  const workloads = [
-    new ControlConstant(),
-    new ControlLeaky(),
-    new PermuteKeyedWorkload(),
-    new SealWorkload(),
-    new CtEqWorkload(),
-  ].filter((workload) => wants(workload.name));
+  const specs = [
+    ['control-constant', () => new ControlConstant()],
+    ['control-leaky', () => new ControlLeaky()],
+    ['permute-keyed', () => new PermuteKeyedWorkload('256')],
+    ...WIDE_PROFILE_NAMES.map((profile) => [
+      `permute-keyed-${profile}`,
+      () => new PermuteKeyedWorkload(profile),
+    ]),
+    ...PROFILE_NAMES.flatMap((profile) => [
+      [`seal-${profile}`, () => new ModeWorkload('seal', profile)],
+      [`open-${profile}`, () => new ModeWorkload('open', profile)],
+    ]),
+    ['open-fail-256', () => new OpenFailWorkload('256')],
+    ['open-fail-1024', () => new OpenFailWorkload('1024')],
+    ['siv-seal-256', () => new ModeWorkload('siv-seal', '256')],
+    ['siv-open-256', () => new ModeWorkload('siv-open', '256')],
+    ['commit-seal-256', () => new ModeWorkload('commit-seal', '256')],
+    ['commit-open-256', () => new ModeWorkload('commit-open', '256')],
+    ['sc-seal-256', () => new ModeWorkload('sc-seal', '256')],
+    ['sc-open-256', () => new ModeWorkload('sc-open', '256')],
+    ['ct-eq', () => new CtEqWorkload()],
+  ];
+  const workloads = specs
+    .filter(([name]) => wants(name))
+    .map(([, make]) => make());
 
   if (workloads.length === 0) {
     console.error(`error: no workload matches --only ${JSON.stringify(cfg.only)}`);
@@ -580,7 +797,13 @@ function main() {
   const rng = new Rng(cfg.seed);
   const results = [];
   for (const workload of workloads) {
-    results.push({ name: workload.name, summary: measure(workload, cfg, rng) });
+    results.push({
+      name: workload.name,
+      profile: workload.profile === undefined ? null : workload.profile,
+      cols: workload.cols === undefined ? null : workload.cols,
+      rounds: workload.rounds === undefined ? null : workload.rounds,
+      summary: measure(workload, cfg, rng),
+    });
   }
 
   if (cfg.json) printJson(cfg, results);

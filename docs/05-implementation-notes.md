@@ -331,8 +331,10 @@ seeded property tests):
   messages, tamper rejection and (for wasm) ABI allocation/deallocation and
   failed-output wipes plus adapter scratch wipes. `tests/wipe.test.js` checks
   pure-JavaScript scratch and temporary/failed-plaintext wipes with `fill` spies
-  in child processes. The suite totals 227 tests (226 pass and 1 skipped when
-  the N-API addon is unavailable).
+  in child processes. `tests/conformance.test.js` adds nine non-normative
+  runner and specification-bundle tests (`docs/19-conformance-candidate.md`).
+  The suite totals 239 tests (238 pass and 1 skipped when the N-API addon is
+  unavailable).
 - Parsing and zeroization: `hexToBytes` rejects trailing non-hex characters;
   non-positive and fractional round counts are rejected. Best-effort
   zeroization spans the tiers: Rust volatile wipes with a compiler fence, drop
@@ -354,12 +356,16 @@ seeded property tests):
   AES-NI path and runs a SIMD128-vectorised plane path for whole-message
   operations. Fixed-versus-random timing harnesses cover the Rust keyed and
   direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table
-  path and tag comparison, plus the `/256` JavaScript public API (`permuteCT`,
-  `seal`, `ctEqual`) on the native, WebAssembly and pure tiers
-  (`docs/17-side-channel.md`). Those measurements are not a constant-time
-  proof, wider public API modes and error paths are untimed, the JavaScript runs
-  were not affinity-pinned, no cache-timing test has been run, and AES-NI is
-  assumed data-independent. Constant-time execution is not guaranteed.
+  path and tag comparison, plus 23 JavaScript public-API workloads on the
+  native, WebAssembly and pure tiers (controls, `permuteCT`, `seal` and `open`
+  at all four profiles, `open-fail` at `/256` and `/1024`, SIV/commit/SC at
+  `/256`, and `ctEqual`; `docs/17-side-channel.md`). One wasm human
+  `open-fail-1024` cell was borderline (`t = -4.76`) and did not reproduce in
+  the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`). Those
+  measurements are not a constant-time proof, wider SIV/commit/SC profiles,
+  malformed frames and other error paths are untimed, the JavaScript runs were
+  not affinity-pinned, no cache-timing test has been run, and AES-NI is assumed
+  data-independent. Constant-time execution is not guaranteed.
 - Memory safety / fault attacks. This is JavaScript.
 
 ---
@@ -367,7 +373,7 @@ seeded property tests):
 ## 7. Reproducing the numbers
 
 ```console
-$ npm test            # 227 tests, 0 failures (226 pass and 1 skipped when the native addon is disabled)
+$ npm test            # 239 tests, 0 failures (238 pass and 1 skipped when the native addon is disabled)
 $ npm run analyse     # influence + differential diffusion table
 $ npm run connectivity  # proves the linear layer is connected
 $ npm run bench       # reference throughput
@@ -786,21 +792,26 @@ single implementation cannot notice that.
 
 The latest recorded runs are `analysis/bench-rust-r4.json`,
 `analysis/bench-js-native-r1.json`, `analysis/bench-js-wasm-r4.json` and
-`analysis/bench-js-pure-r1.json` (2026-12-18; wasm r4 2026-12-20). Pure
-JavaScript, with both accelerators disabled, is the reference; the optional
-WebAssembly tier runs the same Rust core on its SIMD128 plane-resident
-software path; Rust and the optional JS addon both dispatch to AES-NI at every
-profile width when the CPU has `aes`, `sse4.1` and `avx`:
+`analysis/bench-js-pure-r2.json` (2026-12-22; wasm r4 2026-12-20; the earlier
+pure run `analysis/bench-js-pure-r1.json` is retained). Pure JavaScript, with
+both accelerators disabled, is the reference; the optional WebAssembly tier
+runs the same Rust core on its SIMD128 plane-resident software path; Rust and
+the optional JS addon both dispatch to AES-NI at every profile width when the
+CPU has `aes`, `sse4.1` and `avx`:
 
 | Profile | Pure JS hash | JS+native hash | JS+wasm hash | Rust hash | Pure JS seal | JS+native seal | JS+wasm seal | Rust seal |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `/256` | 10.4 | 485.9 | 51.79 | 498.5 | 5.84 | 420.8 | 46.92 | 433.0 |
-| `/512` | 6.03 | 216.6 | 30.71 | 176.5 | 3.15 | 159.7 | 29.20 | 171.5 |
-| `/1024` | 3.07 | 59.9 | 15.69 | 60.0 | 1.29 | 52.3 | 15.10 | 57.7 |
-| `/256-H` | 4.33 | 179.2 | 27.26 | 224.4 | 1.88 | 174.2 | 25.95 | 210.0 |
+| `/256` | 8.70 | 485.9 | 51.79 | 498.5 | 6.12 | 420.8 | 46.92 | 433.0 |
+| `/512` | 5.03 | 216.6 | 30.71 | 176.5 | 3.47 | 159.7 | 29.20 | 171.5 |
+| `/1024` | 2.79 | 59.9 | 15.69 | 60.0 | 1.82 | 52.3 | 15.10 | 57.7 |
+| `/256-H` | 5.07 | 179.2 | 27.26 | 224.4 | 2.82 | 174.2 | 25.95 | 210.0 |
 
-All values are MiB/s. Pure-JS and JS+wasm rows use 64 KiB messages and medians;
-the earlier SIMD128 wasm runs `analysis/bench-js-wasm-r3.json` and
+All values are MiB/s. Pure-JS and JS+wasm rows use 64 KiB messages and medians.
+Pure-JS values are the 2026-12-22 r2 medians (0.5 s samples); the earlier r1 run
+(0.25 s samples) recorded 10.4/6.03/3.07/4.33 hash and 5.84/3.15/1.29/1.88 seal
+under different shared-host load, and the unchanged hash table-path control
+fell from 10.4 to 8.70 while keyed modes rose about 5% to 57%. The earlier
+SIMD128 wasm runs `analysis/bench-js-wasm-r3.json` and
 `analysis/bench-js-wasm-r2.json` record the pre-layout iteration, and the
 pre-SIMD128 baseline `analysis/bench-js-wasm-r1.json` recorded
 15.87/7.42/4.36/9.81 hash and 15.81/7.48/4.34/9.70 seal. JS+native rows are
@@ -823,9 +834,10 @@ supported width (32, 64 and 128 columns) rather than the scalar path; the
 2026-12-15 run. The optional portable WebAssembly tier (`wasm/`) has no AES-NI
 path and runs that plane path, vectorised with SIMD128 and keeping
 `PlaneState` across blocks, for whole-message operations, including hash and
-XOF. Its 64 KiB medians are now about 5x to 14x pure JavaScript and about
-3.4x to 9.4x slower than the native addon (about 1.2x to 1.7x its SIMD128 r2
-run and 2.6x to 4.1x the pre-SIMD128 r1 baseline), still far below 400 MiB/s.
+XOF. Its 64 KiB medians are now about 5.4x to 9.2x faster than pure JavaScript
+and about 3.4x to 9.4x slower than the native addon (about 1.2x to 1.7x its own
+SIMD128 r2 run and 2.6x to 4.1x the pre-SIMD128 r1 baseline), still far below
+400 MiB/s.
 The row and row-pair layouts for `/1024` and `/512` improve those changed
 paths by about 1.01x to 1.14x over r3. The tier depends on portable SIMD128
 only; with no AES round instruction and V8's 16 x64 vector registers against a
@@ -962,9 +974,9 @@ all rounds; the scalar table-free path remains only for unsupported widths. The
 `/256` plane fallback measured about 33.8 MiB/s keyed and 16.5 MiB/s seal in the
 2026-12-15 run. The optional portable WebAssembly tier (`wasm/`) has no AES-NI
 path and runs the SIMD128 plane-resident path for whole-message operations,
-including hash and XOF. Its 64 KiB medians are about 5x to 14x pure
-JavaScript and about 3.4x to 9.4x slower than the native addon, still far
-below 400 MiB/s (about 1.2x to 1.7x its SIMD128 r2 run and 2.6x to 4.1x its
+including hash and XOF. Its 64 KiB medians are about 5.4x to 9.2x faster than
+pure JavaScript and about 3.4x to 9.4x slower than the native addon, still far
+below 400 MiB/s (about 1.2x to 1.7x its own SIMD128 r2 run and 2.6x to 4.1x its
 pre-SIMD128 r1 baseline). The optional
 native addon gives the JavaScript API the same AES-NI dispatch, falls back to
 WebAssembly when present, and otherwise falls back to pure JavaScript. The
@@ -984,13 +996,17 @@ table-free paths provide is a path with no secret-indexed memory access and no
 secret-dependent branch in the permutation. Rust fixed-versus-random timing
 harnesses at 20,000 samples cover the keyed and direct plane paths at 32, 64 and
 128 columns, the `/256-H` profile, the table path and tag comparison, and a
-separate JavaScript harness covers the `/256` public API (`permuteCT`, `seal`,
-`ctEqual`) on the native, WebAssembly and pure tiers; both detected their
-synthetic-leak positive controls and found no class-dependent timing on the test
-machine. They are not a cache-timing test, wider public API modes and error
-paths are untimed, the JavaScript runs were not affinity-pinned, the
-WebAssembly measurement includes the engine and JIT without guaranteeing their
-constant-time behaviour, and other CPUs and engines remain untested. See
+separate JavaScript harness covers 23 public-API workloads on the native,
+WebAssembly and pure tiers (controls, `permuteCT`, `seal` and `open` at all
+four profiles, `open-fail` at `/256` and `/1024`, SIV/commit/SC at `/256` and
+`ctEqual`). Both detected their synthetic-leak positive controls and all JSON
+real-workload cells reported no class-dependent timing on the test machine; one
+wasm human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
+reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`).
+They are not a cache-timing test, wider SIV/commit/SC profiles, malformed frames
+and other error paths are untimed, the JavaScript runs were not affinity-pinned,
+the WebAssembly measurement includes the engine and JIT without guaranteeing
+their constant-time behaviour, and other CPUs and engines remain untested. See
 [`17-side-channel.md`](17-side-channel.md).
 
 The high-level modes select the table-free path with `{ tableFree: true }`,

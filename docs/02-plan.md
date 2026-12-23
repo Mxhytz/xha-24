@@ -12,7 +12,7 @@
 | 1. Contract freeze | Partial | Claims table exists in `03-spec-draft.md` §4. Commitment is defined in §3.8 and argued in `07-mode-security.md` §7. |
 | 2. Permutation core | Partial | MILP model built and validated against AES (1/5/9/25); exact minima for 1-7 rounds on `cols=32`; exact 12- and 24-round values `f(12) = 90` and `f(24) = 180` (partition bound plus verified witnesses, 7.5 active S-boxes per round); floored at 150 active S-boxes *at any width* by the column-reduction lemma. Spot checks added: no fixed-delta rotational-XOR characteristic in 66 candidates, algebraic degree 10 by round 4/5/9 on a 10-bit restriction, a two-byte integral that moves the `cols = 32` frontier from 12 to 13 rounds, and a bounded three-byte integral that moves it to 14. Still missing: boomerang/rectangle, probabilistic RX, full algebraic degree, four-byte and wider-width higher-order integrals, and clustering analysis. |
 | 3. Mode layer | Partial | Duplex, SIV, committing AEAD and padding are implemented. IND-CPA / INT-CTXT / IND-CCA, SIV MRAE and CMT-1/CMT-4 have a reduction sketch in `07-mode-security.md`, conditional on an ideal `π`. |
-| 4. Reference impl. | Done early | `src/` + 227 tests + frozen KATs, four profiles. A second implementation in Rust (`rust/`) cross-checks the same KATs and a randomised 256-record differential corpus. Built before Step 2's gate on purpose: it is a design oracle and an attack surface, not evidence of security. |
+| 4. Reference impl. | Done early | `src/` + 239 tests + frozen KATs, four profiles. A second implementation in Rust (`rust/`) cross-checks the same KATs and a randomised 256-record differential corpus. Built before Step 2's gate on purpose: it is a design oracle and an attack surface, not evidence of security. |
 | 5. Adversarial evaluation | Started | Mode-level attacks in `08-adversarial.md`; measured comparison against AES, SHA-2, SHA-3 and ChaCha20 in `09-comparison.md`. Partitioning oracle, multi-user, length extension and external review remain open. |
 
 Building Step 4 early does **not** satisfy its gate, and it does not satisfy
@@ -390,7 +390,8 @@ are about 3x to 13x slower, because every profile width runs the AES-NI
 permutation and pays the larger state and longer round schedule. The portable
 WebAssembly tier (`JS+wasm`) sits between the native addon and pure JavaScript:
 about 3.4x to 9.4x slower than the addon, and still far below 400 MiB/s. Pure
-JavaScript is about 68x to 550x slower and cannot reach the 400 MiB/s target.
+JavaScript is about 82x to 391x slower than AES-256-GCM (about 21x to 71x
+slower than the optional native addon) and cannot reach the 400 MiB/s target.
 The numbers are single-machine measurements with optional accelerators, not a
 general speedup, and both AES-GCM and the `/256` XHA path use the AES unit.
 Short-message latency, code size, RAM and Ascon are still missing.

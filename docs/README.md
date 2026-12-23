@@ -17,6 +17,7 @@ protect real data with this.**
 | [`04-scaling-the-bound.md`](04-scaling-the-bound.md) | Why a sponge cannot exceed `c/2` security and why the design stops at 2048 bits. |
 | [`14-round-count-decision.md`](14-round-count-decision.md) | Why `/256` stays at 24 rounds, why 26 was rejected, and what would reopen the decision. |
 | [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) | Non-normative hash-pinned snapshot of the v0.2 specification and both vector files. |
+| [`19-conformance-candidate.md`](19-conformance-candidate.md) | Non-normative conformance runner and deterministic specification/vector bundle; internal consistency only. |
 
 ## Implementation and analysis
 

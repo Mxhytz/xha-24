@@ -64,6 +64,7 @@ The runner is `scripts/run-tests.js`, invoked by `npm test`. It runs every
 | `native.test.js` | Addon disable/override loader paths, pure-JS parity, direct-write and tamper checks |
 | `wasm.test.js` | WebAssembly loader flags/override/fallback, pure-JS parity, fresh output, tamper, ABI allocation/deallocation/failure wipes and adapter scratch wipes |
 | `wipe.test.js` | Pure-JS scratch, temporary and failed-plaintext wipe checks with instrumented child processes |
+| `conformance.test.js` | Non-normative conformance runner, KAT/Rust vector schema, manifest tamper and spec bundle determinism checks |
 | `helpers.js` | Deterministic generator and profile list |
 
 ## `research/`: isolated prototype
@@ -97,9 +98,12 @@ has its own tests (`npm run research`) and does not run in `npm test` or
 | `bounds-*.json`, `witness-*.json` | Generated bound results and trail witnesses |
 | `cryptanalysis-r1.json`, `higher-order-*.json` | Generated scan results |
 | `bitslice-r*.json` | Bitsliced S-box and plane-permutation benchmark spikes |
+| `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
 | `timing-r*.txt`, `timing-r*.json` | Rust timing runs |
-| `timing-js-*-r1.txt`, `timing-js-*-r1.json` | JavaScript public-API timing runs for the native, WebAssembly and pure tiers |
+| `timing-js-*-r1.txt`, `timing-js-*-r1.json`, `timing-js-*-r2.txt`, `timing-js-*-r2.json` | JavaScript public-API timing runs for the native, WebAssembly and pure tiers (r1 `/256`; r2 23 workloads) |
+| `timing-js-wasm-open-fail-1024-r2.json` | targeted wasm 60,000-sample repeat |
 | `bench-rust-r*.json`, `bench-js-*-r*.json` | Recorded throughput runs |
+| `bench-js-pure-r2.json` | pure-JavaScript throughput after the MixColumns local-load optimisation |
 
 Generated files are evidence. Rerun the script rather than editing them by hand.
 The timing, bitslice and benchmark artifacts are raw output from the binaries in
@@ -143,8 +147,10 @@ is implementation hardening, not a constant-time guarantee.
 | `check.js` | Repository hygiene, links, em dashes, version sync |
 | `check-pack.js` | Resolve Markdown links against the `npm pack` file list |
 | `check-spec-freeze.js` | Verify the SHA-256 manifest in the spec freeze candidate |
+| `conformance.js` | Non-normative conformance candidate runner: manifest, schemas, derived constants and 72 vector checks |
+| `spec-bundle.js` | Deterministic specification/vector bundle builder and `--check` verifier |
 | `mutation-smoke.js`, `mutation-preload.js` | Break one permutation path or constant and require the KAT to fail |
-| `timing-js.js` | JavaScript public-API fixed-versus-random timing harness for the native, WebAssembly and pure tiers |
+| `timing-js.js` | JavaScript public-API fixed-versus-random timing harness (23 workloads) for the native, WebAssembly and pure tiers |
 | `gen-kat.js` | Regenerate `tests/kat.json` |
 | `gen-rust-vectors.js` | Regenerate `rust/tests/vectors.txt` |
 | `differential-rust.js` | Randomised JavaScript versus Rust check |
@@ -211,6 +217,7 @@ Read `docs/README.md` for the grouped index. The numbering is deliberate:
 - `16`: open issues that keep the project experimental.
 - `17`: side-channel timing and bounded zeroization/scratch cleanup.
 - `18`: non-normative specification freeze candidate.
+- `19`: non-normative conformance candidate runner and deterministic spec bundle.
 
 `docs/03-spec-draft.md` is kept in sync with the code. A behaviour change is a
 specification change in the same edit.
@@ -242,7 +249,8 @@ a key is never accepted as a positional argument.
 - `rust/tests/vectors.txt`
 - `analysis/bounds-*.json`, `analysis/witness-*.json`
 - `analysis/cryptanalysis-r1.json`, `analysis/higher-order-*.json`
-- `analysis/bench-*.json`
+- `analysis/bench-*.json`, `analysis/timing-js-*-r2.*`
+- `analysis/spec-bundle-*.json`
 - `rust/target/`, `native/target/`, `wasm/target/`
 - `native/xha24_native.node` after `npm run native:build`
 - `wasm/xha24_wasm.wasm` after `npm run wasm:build`
@@ -262,6 +270,7 @@ generated file as a source of truth.
 | JS native accelerator | `native/` plus `src/native.js`, `scripts/build-native.js`, `tests/native.test.js` |
 | JS WebAssembly accelerator | `wasm/` plus `rust/src/bitslice_wasm.rs`, `.cargo/config.toml`, `src/wasm.js`, `src/native.js`, `scripts/build-wasm.js`, `tests/wasm.test.js` |
 | Side-channel measurement | `rust/src/bin/timing.rs`, `scripts/timing-js.js` plus `docs/17` |
+| Conformance candidate or bundle | `scripts/conformance.js`, `scripts/spec-bundle.js`, `tests/conformance.test.js`, `docs/19`, `analysis/spec-bundle-*.json` |
 | Zeroization or scratch cleanup | Rust `wipe`/`sink`, the affected tier, `tests/wipe.test.js` or `tests/wasm.test.js`, and `docs/17` section 9 |
 | Operational policy | `docs/10` or `docs/11` |
 | Repository change | `STRUCTURE.md` and the affected README |

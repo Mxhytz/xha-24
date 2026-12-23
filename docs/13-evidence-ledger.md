@@ -41,15 +41,16 @@ scope of each item, and the gaps that remain open.
 | 14 | MRAE for SIV, and CMT-1/CMT-4 for the commitment field | Argued | Reduction sketches in `docs/07-mode-security.md` | Conditional; multi-user and nonce-misuse cases are not closed |
 | 14b | A Merkle-Damgard length-extension positive control succeeds, while a digest-only sponge resumption check fails | Tested | `tests/mode-attacks.test.js`; a SHA-256-compression toy and a guessed-capacity sponge attempt | The toy proves the attack mechanics; the sponge check is a negative control, not a proof that no extension attack exists |
 | 15 | Keyed modes default to a table-free permutation and agree byte-for-byte with the table path | Measured | JavaScript and Rust tests; 32, 64 and 128 columns; Rust and the optional JS addon dispatch to AES-NI at every width when the CPU supports it; without AES-NI Rust keyed modes use the plane-resident bitsliced path at every supported width and the optional WebAssembly tier uses that plane path, vectorised with SIMD128, for whole-message operations (with pure JS table-free fallback) | No cache measurement; the fixed-versus-random timing result is row 15b. Not a constant-time proof; scalar table-free remains only for unsupported widths |
-| 15b | A fixed-versus-random timing test finds no class-dependent timing in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or the `/256` JavaScript API workloads on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.json`, `analysis/timing-r4.txt` (all-width Rust), `analysis/timing-js-native-r1.*`, `analysis/timing-js-wasm-r1.*`, `analysis/timing-js-pure-r1.*` (JavaScript tiers), historical `analysis/timing-r3.*` (AES-NI `/256`) and `analysis/timing-r2.*` (plane `/256`); `npm run timing:smoke`, `npm run timing:js:smoke` | One CPU and compiler, one input model, 20,000 samples; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API timed only at `/256` for `permuteCT`, `seal` and `ctEqual`; wider whole-message and error paths untimed. r4 positive control `abs(t) = 246.38` and `334.54`, largest real `abs(t) = 2.66`; JavaScript positive controls 127.07 to 411.90, largest real `abs(t) = 2.47`; the table path's null result is not a safety argument; no cache test; WebAssembly engine/JIT timing is included but not a constant-time guarantee; AES-NI is assumed data-independent |
+| 15b | A fixed-versus-random timing test finds no class-dependent timing in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or 23 JavaScript API workloads on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.json`, `analysis/timing-r4.txt` (all-width Rust), `analysis/timing-js-native-r2.*`, `analysis/timing-js-wasm-r2.*`, `analysis/timing-js-pure-r2.*` (JavaScript tiers, 23 workloads), targeted `analysis/timing-js-wasm-open-fail-1024-r2.json`; historical `analysis/timing-r3.*` (AES-NI `/256`), `analysis/timing-r2.*` (plane `/256`) and `analysis/timing-js-*-r1.*` (`/256` JavaScript); `npm run timing:smoke`, `npm run timing:js:smoke` | One CPU and compiler, one input model, 20,000 samples; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API covers controls, `permuteCT`, `seal`, `open` at all four profiles, `open-fail` first-versus-last tag byte at `/256` and `/1024`, SIV/commit/SC at `/256` and `ctEqual`; wider SIV/commit/SC profiles, malformed frames and other error paths untimed. r4 positive control `abs(t) = 246.38` and `334.54`, largest real `abs(t) = 2.66`; JavaScript positive controls 127.07 to 411.90, largest real JSON `abs(t)` 2.73 native, 1.94 wasm and 1.92 pure; one wasm human `open-fail-1024` cell `t = -4.76` was borderline and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`); the table path's null result is not a safety argument; no cache test; WebAssembly engine/JIT timing is included but not a constant-time guarantee; AES-NI is assumed data-independent |
 | 15c | The optional N-API addon matches pure-JS outputs for every profile and operation, writes into an exact-size owned buffer, rejects tampered tags, and wipes that buffer on failed opens, length panics or typed-array creation errors | Tested | `tests/native.test.js`, `npm test`, `npm run native:build`, `cargo test --manifest-path native/Cargo.toml --release` (`OutputGuard` tests); `native/src/lib.rs` | Requires a built addon for the parity runs; one platform/ABI; pure JavaScript remains the reference; speed parity is not security evidence; zeroization is best-effort source-level cleanup, not exhaustive erasure (row 15e) |
-| 15d | The optional WebAssembly tier loads through its env flags and exclusive path override, matches pure-JS outputs for every profile and operation, returns fresh exact-size owned buffers, rejects tampered tags, zeroes allocations, wipes deallocated memory and failed-open output, and its JS adapter wipes used scratch | Tested | `tests/wasm.test.js`, `npm test`, `npm run wasm:build`; `wasm/xha24_wasm.wasm` is a 104,531-byte module with no imports, exports the linear-memory ABI (15 exports), and requires SIMD128; `.cargo/config.toml` enables `+simd128` | Requires a built module and a SIMD128-capable engine for parity (otherwise falls back to pure JS); no AES-NI path; engine/JIT timing is included only in the `/256` public-API screen in row 15b and is not a constant-time guarantee; speed parity is not security evidence; wipes are best-effort and do not cover compiler/register/allocator/engine copies or caller-owned inputs (row 15e, [`17-side-channel.md`](17-side-channel.md) section 9) |
+| 15d | The optional WebAssembly tier loads through its env flags and exclusive path override, matches pure-JS outputs for every profile and operation, returns fresh exact-size owned buffers, rejects tampered tags, zeroes allocations, wipes deallocated memory and failed-open output, and its JS adapter wipes used scratch | Tested | `tests/wasm.test.js`, `npm test`, `npm run wasm:build`; `wasm/xha24_wasm.wasm` is a 104,531-byte module with no imports, exports the linear-memory ABI (15 exports), and requires SIMD128; `.cargo/config.toml` enables `+simd128` | Requires a built module and a SIMD128-capable engine for parity (otherwise falls back to pure JS); no AES-NI path; engine/JIT timing is included in the 23-workload public-API screen in row 15b and is not a constant-time guarantee; speed parity is not security evidence; wipes are best-effort and do not cover compiler/register/allocator/engine copies or caller-owned inputs (row 15e, [`17-side-channel.md`](17-side-channel.md) section 9) |
 | 15e | Built-in paths perform best-effort source-level zeroization and scratch cleanup: Rust volatile wipes and drop impls, built-in sink wipe-on-failure, native `OutputGuard`, zeroed wasm alloc and dealloc wipe, whole-output wipe on failed wasm calls, adapter `finally` scratch wipes, and pure-JS scratch/temp/failed-plaintext wipes | Tested | `tests/wipe.test.js`, `tests/wasm.test.js`, Rust unit tests (`wipe`, sink, `failed_open_wipes_written_output`), native `OutputGuard` tests; [`17-side-channel.md`](17-side-channel.md) section 9 | Best-effort, not an exhaustive-erasure guarantee: Rust compiler temporaries, registers, allocator metadata/copies, JavaScript/WebAssembly engine internals, successful outputs and caller-owned inputs are outside it; custom `ByteSink` implementations inherit a no-op `wipe_written` and must discard or wipe unauthenticated output themselves; tests observe explicit wipe call sites, not all copies; no formal memory-hardening tool is present; not constant-time evidence |
 | 16 | Key generation, separation and rotation guidance | Guidance | `docs/11-key-and-nonce-management.md` | Not enforced by the API |
 | 17 | Independent external review | Open | None | The largest gap |
-| 18 | Frozen normative specification | Candidate only | `docs/03-spec-draft.md` is non-normative; [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) pins a hash manifest | The candidate is not normative and has not been independently reviewed; any frozen-item change needs a new candidate |
+| 18 | Frozen normative specification | Candidate only | `docs/03-spec-draft.md` is non-normative; [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md) pins a hash manifest; [`19-conformance-candidate.md`](19-conformance-candidate.md) adds an internal runner and bundle | The candidate is not normative and has not been independently reviewed; any frozen-item change needs a new candidate |
+| 18b | The conformance candidate runner and deterministic specification bundle agree internally with the frozen manifest, KAT schema, Rust vector mix, derived round constants and vectors | Tested | `scripts/conformance.js`, `scripts/spec-bundle.js`, `tests/conformance.test.js`, `analysis/spec-bundle-0.2.0-candidate.4.json`, [`19-conformance-candidate.md`](19-conformance-candidate.md); `npm run conformance`, `npm run spec:bundle:check` | 72 vector checks plus schema, determinism and tamper checks; `--impl` accepts another CommonJS module; internal consistency only, the same project wrote the specification, vectors and implementation; not a standard, independent conformance test, review or timing test |
 | 19 | Standardisation and deployment history | Open | None | No field history |
-| 20 | Throughput against AES-GCM, SHA-2, SHA-3 and BLAKE3 | Measured | `docs/09-comparison.md`, `analysis/bench-rust-r4.json`, `analysis/bench-js-native-r1.json`, `analysis/bench-js-wasm-r4.json`, `analysis/bench-js-pure-r1.json` (earlier wasm runs `analysis/bench-js-wasm-r3.json`, `analysis/bench-js-wasm-r2.json` and pre-SIMD128 baseline `analysis/bench-js-wasm-r1.json`) | With the optional JS addon or Rust, `/256` hash and seal are 1.5x to 1.7x slower than AES-256-GCM and the wider profiles 3x to 13x slower on this machine because all use AES-NI, which is not a design win. The portable WebAssembly tier records 51.79/30.71/15.69/27.26 MiB/s hash and 46.92/29.20/15.10/25.95 MiB/s seal for `/256`/`/512`/`/1024`/`/256-H` (medians, 64 KiB), about 1.2x to 1.7x its SIMD128 r2 run, 2.6x to 4.1x its pre-SIMD128 baseline, 5x to 14x pure JS and 3.4x to 9.4x slower than the addon; pure JS is 68x to 550x slower. Remeasured 2026-12-18 after all-width AES-NI, the optional addon and the WebAssembly tier; wasm tier optimised with SIMD128, a fused ShiftRows unroll and row/row-pair layouts for the wide profiles 2026-12-20 |
+| 20 | Throughput against AES-GCM, SHA-2, SHA-3 and BLAKE3 | Measured | `docs/09-comparison.md`, `analysis/bench-rust-r4.json`, `analysis/bench-js-native-r1.json`, `analysis/bench-js-wasm-r4.json`, `analysis/bench-js-pure-r2.json` (earlier pure run `analysis/bench-js-pure-r1.json`; earlier wasm runs `analysis/bench-js-wasm-r3.json`, `analysis/bench-js-wasm-r2.json` and pre-SIMD128 baseline `analysis/bench-js-wasm-r1.json`) | With the optional JS addon or Rust, `/256` hash and seal are 1.5x to 1.7x slower than AES-256-GCM and the wider profiles 3x to 13x slower on this machine because all use AES-NI, which is not a design win. The portable WebAssembly tier records 51.79/30.71/15.69/27.26 MiB/s hash and 46.92/29.20/15.10/25.95 MiB/s seal for `/256`/`/512`/`/1024`/`/256-H` (medians, 64 KiB), about 1.2x to 1.7x its SIMD128 r2 run, 2.6x to 4.1x its pre-SIMD128 baseline, 5.4x to 9.2x faster than pure JS and 3.4x to 9.4x slower than the addon. Pure JS r2 records 8.70/5.03/2.79/5.07 MiB/s hash and 6.12/3.47/1.82/2.82 MiB/s seal, 21x to 71x slower than the addon; keyed modes rose about 5% to 57% from r1 while the unchanged hash table-path control fell 10.4 to 8.70 MiB/s (0.5 s vs 0.25 s samples and shared-host load). Remeasured 2026-12-22 for pure JS after the MixColumns local-load optimisation; Rust and wasm tiers remeasured 2026-12-18/20 |
 | 21 | The recorded bounds, witnesses, partition floors and frozen vectors are internally consistent | Tested | `analysis/verify_evidence.js`, `npm run evidence`, `tests/evidence.test.js` | Internal consistency only; it does not verify the solver's lower-bound proofs or the security of the design |
 | 22 | Every relative Markdown link in the packed artifact resolves | Tested | `scripts/check-pack.js`, `npm run pack:check`; `npm pack --dry-run` | Link integrity only; it does not check prose or unpublished repository material |
 
@@ -60,12 +61,18 @@ The following facts keep the design experimental:
 1. There is no external cryptanalysis and no independent review.
 2. The specification is a draft. A non-normative candidate with a hash
    manifest exists ([`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md)),
-   but it is not a standard and has not been independently reviewed.
+   and [`19-conformance-candidate.md`](19-conformance-candidate.md) adds an
+   internal conformance runner and deterministic bundle, but it is not a
+   standard and has not been independently reviewed; the runner and bundle are
+   internal consistency and packaging checks.
 3. There is no verified constant-time implementation. Fixed-versus-random
-   timing measurements of the Rust keyed and plane paths and the `/256`
-   JavaScript tiers exist ([`17-side-channel.md`](17-side-channel.md)), but
-   they cover one machine and one input model, the JavaScript API measurements
-   are `/256` only, they are not a proof, and there is no cache-timing test.
+   timing measurements cover the Rust keyed and plane paths at 32, 64 and 128
+   columns and 23 JavaScript public-API workloads on the native, WebAssembly
+   and pure tiers ([`17-side-channel.md`](17-side-channel.md)), including
+   historical `/256` JavaScript runs. They cover one machine and one input
+   model, wider SIV/commit/SC profiles, malformed frames and most error paths
+   are untimed, one wasm human `open-fail-1024` cell was borderline and did
+   not reproduce, and there is no cache-timing test. They are not a proof.
 4. There is no deployment history, no failure history and no standardisation.
 5. The permutation is a conjecture, not a proven object.
 6. The mode arguments are sketches, not machine-checked proofs.
@@ -103,11 +110,23 @@ the construction independently trusted.
   `UNKNOWN`, never UNSAT, and `run_bounds.py` falls back to CP-SAT and merges
   certified bounds.
 - Fixed-versus-random timing harnesses cover every supported Rust keyed and
-  plane path at 20,000 samples (`analysis/timing-r4.*`) and the `/256`
-  JavaScript public API on the native, WebAssembly and pure tiers
-  (`analysis/timing-js-*-r1.*`). Positive controls are detected and no
-  class-dependent timing was found; these are one-machine screens, not
-  constant-time proofs. See [`17-side-channel.md`](17-side-channel.md).
+  plane path at 20,000 samples (`analysis/timing-r4.*`) and 23 JavaScript
+  public-API workloads on the native, WebAssembly and pure tiers
+  (`analysis/timing-js-*-r2.*`; historical `/256` `analysis/timing-js-*-r1.*`).
+  Positive controls are detected, all JSON real-workload cells were `no
+  evidence`, and one wasm human `open-fail-1024` cell was borderline at
+  `t = -4.76` and did not reproduce in the JSON run (`1.25`) or a 60,000-sample
+  targeted repeat (`-1.88`). These are one-machine screens, not constant-time
+  proofs. See [`17-side-channel.md`](17-side-channel.md).
+- The pure-JavaScript `mixColumnsPlanes` local-load optimisation on 2026-12-22
+  changed no output bytes, profiles, round counts or frozen vectors.
+  `analysis/bench-js-pure-r2.json` records keyed modes about 5% to 57% above
+  `analysis/bench-js-pure-r1.json` (0.5 s vs 0.25 s samples and different
+  shared-host load; the unchanged hash table-path control fell from 10.4 to
+  8.70 MiB/s), leaving pure JavaScript 5.4x to 9.2x slower than the WebAssembly
+  tier and 21x to 71x slower than the addon. The pure timing r2 run is
+  consistent (`permute-keyed` about 9.2 us JSON vs 11.5 us r1 human), but these
+  are single-run shared-host measurements.
 - Best-effort zeroization and scratch cleanup were added across Rust, the
   native addon, the WebAssembly ABI/adapter and pure JavaScript, with unit and
   integration tests. The wipes are source-level cleanup, not exhaustive
@@ -115,6 +134,14 @@ the construction independently trusted.
 - A non-normative specification freeze candidate was recorded in
   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md). It pins the v0.2
   specification and both vector files by SHA-256 and states what is not frozen.
+  A non-normative conformance candidate runner and deterministic specification
+  bundle were added in [`19-conformance-candidate.md`](19-conformance-candidate.md):
+  `npm run conformance` checks the manifest, KAT/Rust schemas, derived round
+  constants and 72 vector checks, and `npm run spec:bundle:check` verifies the
+  99,264-byte bundle artifact `analysis/spec-bundle-0.2.0-candidate.4.json`
+  (SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`),
+  now included in the package. Both are internal consistency and packaging
+  checks, not a standard, independent review or conformance test.
 - Earlier accelerator work (the plane-resident permutation, AES-NI at `/256`
   and then all widths, the N-API addon and the WebAssembly tier) is recorded in
   [`05-implementation-notes.md`](05-implementation-notes.md) and
@@ -137,7 +164,9 @@ The sequence is the same as in `docs/12-security-comparison.md` section 7:
 
 1. Freeze a normative specification and publish immutable vectors. A
    non-normative hash-pinned candidate exists in
-   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md); the normative
+   [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md), with an
+   internal conformance runner and deterministic bundle in
+   [`19-conformance-candidate.md`](19-conformance-candidate.md); the normative
    freeze remains open.
 2. Obtain independent cryptanalysis of the permutation and the modes.
 3. Close boomerang, clustering and bit-based integral analysis, extend the
@@ -145,12 +174,13 @@ The sequence is the same as in `docs/12-security-comparison.md` section 7:
    asymmetric boomerang splits, and extend the rotational-XOR and
    algebraic-degree scans.
 4. Measure the implementation with dudect or an equivalent tool on more
-   platforms and engines, and add public API timing for the wider profiles,
-   `open`, SIV, commit, SC and error paths, plus a masked implementation and
-   cache tests. Fixed-versus-random measurements now cover the Rust keyed and
-   plane paths at 32, 64 and 128 columns and the `/256` JavaScript tiers in
-   [`17-side-channel.md`](17-side-channel.md); cache, power, other engines and
-   masked coverage remain open.
+   platforms and engines, and add public API timing for the wider SIV/commit/SC
+   profiles, malformed frames and other error paths, plus a masked implementation
+   and cache tests. Fixed-versus-random measurements now cover the Rust keyed
+   and plane paths at 32, 64 and 128 columns and 23 JavaScript public-API
+   workloads on the native, WebAssembly and pure tiers in
+   [`17-side-channel.md`](17-side-channel.md); other errors, cache, power,
+   other engines and masked coverage remain open.
 5. Add multi-user and nonce-misuse arguments for the modes.
 6. Publish the results, including negative ones, and wait for others to attack
    them.
@@ -163,6 +193,10 @@ evidence, not a production cipher.
 
     npm test                              # unit, KAT, mode and witness tests
     npm run evidence                      # bounds, witness, partition and KAT audit
+    npm run conformance                   # non-normative manifest, schema, constants and 72 vector checks
+    npm run spec:bundle:check             # verify deterministic spec/vector bundle bytes
+    npm run timing:smoke                  # Rust timing self-test
+    npm run timing:js:smoke               # JavaScript timing self-test
     npm run check                         # repository consistency checks
     npm run cryptanalysis                 # full scan, writes analysis/cryptanalysis-r1.json
     npm run cryptanalysis:higher-order    # two-byte integral, writes analysis/higher-order-r1.json

@@ -1,0 +1,36 @@
+{
+  "label": "wasm-open-fail-1024-r2",
+  "node": "v24.20.0",
+  "platform": "win32",
+  "arch": "x64",
+  "cpu": "Intel(R) Core(TM) i5-6200U CPU @ 2.30GHz",
+  "tier": "wasm",
+  "profiles": [
+    {"profile": "256", "cols": 32, "rounds": 24},
+    {"profile": "256h", "cols": 32, "rounds": 48},
+    {"profile": "512", "cols": 64, "rounds": 48},
+    {"profile": "1024", "cols": 128, "rounds": 96}
+  ],
+  "samples": 60000,
+  "warmup": 10000,
+  "batch": 1,
+  "seed": "0x9e3779b9",
+  "trim_fraction": 0.01,
+  "results": [
+    {
+      "name": "open-fail-1024",
+      "profile": "1024",
+      "cols": 128,
+      "rounds": 96,
+      "n0": 29813,
+      "n1": 30187,
+      "mean0_ns": 187090.471,
+      "mean1_ns": 188108.775,
+      "sd0_ns": 64197.030,
+      "sd1_ns": 67137.799,
+      "diff_pct": 0.544284,
+      "t": -1.879909,
+      "verdict": "no evidence"
+    }
+  ]
+}

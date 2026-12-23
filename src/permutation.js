@@ -662,57 +662,138 @@ function shiftRowsPlanes(pl, words) {
 
 // xtime maps output plane p from input plane MIX_Q[p], XORing the high plane
 // MIX_HI[p] because x^8 = x^4 + x^3 + x + 1 (0x1b).
-const MIX_Q = new Int32Array([7, 0, 1, 2, 3, 4, 5, 6]);
-const MIX_HI = new Int32Array([0, 1, 0, 1, 1, 0, 0, 0]);
 
 /**
  * One MixColumns pass, reading `src` and writing `dst`. The caller alternates
- * two plane buffers so no copy-back is needed between rounds.
+ * two plane buffers so no copy-back is needed between rounds. Each 32-column
+ * chunk is loaded once into locals and all eight output planes are written in
+ * one pass, which avoids re-reading the input planes for every output plane.
  */
 function mixColumnsPlanes(src, dst, words) {
   const chunks = words >>> 2;
-  const p7 = 7 * words;
-  for (let p = 0; p < 8; p++) {
-    const db = p * words;
-    const qb = MIX_Q[p] * words;
-    if (MIX_HI[p]) {
-      for (let chunk = 0; chunk < chunks; chunk++) {
-        const off = chunk * 4;
-        const si = db + off;
-        const qi = qb + off;
-        const hi = p7 + off;
-        const a0 = src[si];
-        const a1 = src[si + 1];
-        const a2 = src[si + 2];
-        const a3 = src[si + 3];
-        const b0 = src[qi] ^ src[hi];
-        const b1 = src[qi + 1] ^ src[hi + 1];
-        const b2 = src[qi + 2] ^ src[hi + 2];
-        const b3 = src[qi + 3] ^ src[hi + 3];
-        dst[si] = b0 ^ b1 ^ a1 ^ a2 ^ a3;
-        dst[si + 1] = a0 ^ b1 ^ b2 ^ a2 ^ a3;
-        dst[si + 2] = a0 ^ a1 ^ b2 ^ b3 ^ a3;
-        dst[si + 3] = b0 ^ a0 ^ a1 ^ a2 ^ b3;
-      }
-    } else {
-      for (let chunk = 0; chunk < chunks; chunk++) {
-        const off = chunk * 4;
-        const si = db + off;
-        const qi = qb + off;
-        const a0 = src[si];
-        const a1 = src[si + 1];
-        const a2 = src[si + 2];
-        const a3 = src[si + 3];
-        const b0 = src[qi];
-        const b1 = src[qi + 1];
-        const b2 = src[qi + 2];
-        const b3 = src[qi + 3];
-        dst[si] = b0 ^ b1 ^ a1 ^ a2 ^ a3;
-        dst[si + 1] = a0 ^ b1 ^ b2 ^ a2 ^ a3;
-        dst[si + 2] = a0 ^ a1 ^ b2 ^ b3 ^ a3;
-        dst[si + 3] = b0 ^ a0 ^ a1 ^ a2 ^ b3;
-      }
-    }
+  for (let chunk = 0; chunk < chunks; chunk++) {
+    const off = chunk * 4;
+    const o0 = off;
+    const o1 = words + off;
+    const o2 = 2 * words + off;
+    const o3 = 3 * words + off;
+    const o4 = 4 * words + off;
+    const o5 = 5 * words + off;
+    const o6 = 6 * words + off;
+    const o7 = 7 * words + off;
+
+    const a00 = src[o0];
+    const a01 = src[o0 + 1];
+    const a02 = src[o0 + 2];
+    const a03 = src[o0 + 3];
+    const a10 = src[o1];
+    const a11 = src[o1 + 1];
+    const a12 = src[o1 + 2];
+    const a13 = src[o1 + 3];
+    const a20 = src[o2];
+    const a21 = src[o2 + 1];
+    const a22 = src[o2 + 2];
+    const a23 = src[o2 + 3];
+    const a30 = src[o3];
+    const a31 = src[o3 + 1];
+    const a32 = src[o3 + 2];
+    const a33 = src[o3 + 3];
+    const a40 = src[o4];
+    const a41 = src[o4 + 1];
+    const a42 = src[o4 + 2];
+    const a43 = src[o4 + 3];
+    const a50 = src[o5];
+    const a51 = src[o5 + 1];
+    const a52 = src[o5 + 2];
+    const a53 = src[o5 + 3];
+    const a60 = src[o6];
+    const a61 = src[o6 + 1];
+    const a62 = src[o6 + 2];
+    const a63 = src[o6 + 3];
+    const a70 = src[o7];
+    const a71 = src[o7 + 1];
+    const a72 = src[o7 + 2];
+    const a73 = src[o7 + 3];
+
+    // Output plane 0: b = plane 7.
+    let b0 = a70;
+    let b1 = a71;
+    let b2 = a72;
+    let b3 = a73;
+    dst[o0] = b0 ^ b1 ^ a01 ^ a02 ^ a03;
+    dst[o0 + 1] = a00 ^ b1 ^ b2 ^ a02 ^ a03;
+    dst[o0 + 2] = a00 ^ a01 ^ b2 ^ b3 ^ a03;
+    dst[o0 + 3] = b0 ^ a00 ^ a01 ^ a02 ^ b3;
+
+    // Output plane 1: b = plane 0 ^ plane 7.
+    b0 = a00 ^ a70;
+    b1 = a01 ^ a71;
+    b2 = a02 ^ a72;
+    b3 = a03 ^ a73;
+    dst[o1] = b0 ^ b1 ^ a11 ^ a12 ^ a13;
+    dst[o1 + 1] = a10 ^ b1 ^ b2 ^ a12 ^ a13;
+    dst[o1 + 2] = a10 ^ a11 ^ b2 ^ b3 ^ a13;
+    dst[o1 + 3] = b0 ^ a10 ^ a11 ^ a12 ^ b3;
+
+    // Output plane 2: b = plane 1.
+    b0 = a10;
+    b1 = a11;
+    b2 = a12;
+    b3 = a13;
+    dst[o2] = b0 ^ b1 ^ a21 ^ a22 ^ a23;
+    dst[o2 + 1] = a20 ^ b1 ^ b2 ^ a22 ^ a23;
+    dst[o2 + 2] = a20 ^ a21 ^ b2 ^ b3 ^ a23;
+    dst[o2 + 3] = b0 ^ a20 ^ a21 ^ a22 ^ b3;
+
+    // Output plane 3: b = plane 2 ^ plane 7.
+    b0 = a20 ^ a70;
+    b1 = a21 ^ a71;
+    b2 = a22 ^ a72;
+    b3 = a23 ^ a73;
+    dst[o3] = b0 ^ b1 ^ a31 ^ a32 ^ a33;
+    dst[o3 + 1] = a30 ^ b1 ^ b2 ^ a32 ^ a33;
+    dst[o3 + 2] = a30 ^ a31 ^ b2 ^ b3 ^ a33;
+    dst[o3 + 3] = b0 ^ a30 ^ a31 ^ a32 ^ b3;
+
+    // Output plane 4: b = plane 3 ^ plane 7.
+    b0 = a30 ^ a70;
+    b1 = a31 ^ a71;
+    b2 = a32 ^ a72;
+    b3 = a33 ^ a73;
+    dst[o4] = b0 ^ b1 ^ a41 ^ a42 ^ a43;
+    dst[o4 + 1] = a40 ^ b1 ^ b2 ^ a42 ^ a43;
+    dst[o4 + 2] = a40 ^ a41 ^ b2 ^ b3 ^ a43;
+    dst[o4 + 3] = b0 ^ a40 ^ a41 ^ a42 ^ b3;
+
+    // Output plane 5: b = plane 4.
+    b0 = a40;
+    b1 = a41;
+    b2 = a42;
+    b3 = a43;
+    dst[o5] = b0 ^ b1 ^ a51 ^ a52 ^ a53;
+    dst[o5 + 1] = a50 ^ b1 ^ b2 ^ a52 ^ a53;
+    dst[o5 + 2] = a50 ^ a51 ^ b2 ^ b3 ^ a53;
+    dst[o5 + 3] = b0 ^ a50 ^ a51 ^ a52 ^ b3;
+
+    // Output plane 6: b = plane 5.
+    b0 = a50;
+    b1 = a51;
+    b2 = a52;
+    b3 = a53;
+    dst[o6] = b0 ^ b1 ^ a61 ^ a62 ^ a63;
+    dst[o6 + 1] = a60 ^ b1 ^ b2 ^ a62 ^ a63;
+    dst[o6 + 2] = a60 ^ a61 ^ b2 ^ b3 ^ a63;
+    dst[o6 + 3] = b0 ^ a60 ^ a61 ^ a62 ^ b3;
+
+    // Output plane 7: b = plane 6.
+    b0 = a60;
+    b1 = a61;
+    b2 = a62;
+    b3 = a63;
+    dst[o7] = b0 ^ b1 ^ a71 ^ a72 ^ a73;
+    dst[o7 + 1] = a70 ^ b1 ^ b2 ^ a72 ^ a73;
+    dst[o7 + 2] = a70 ^ a71 ^ b2 ^ b3 ^ a73;
+    dst[o7 + 3] = b0 ^ a70 ^ a71 ^ a72 ^ b3;
   }
 }
 
