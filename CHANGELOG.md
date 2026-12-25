@@ -18,6 +18,25 @@ may change output bytes and therefore every frozen vector.
 
 ### Changed
 
+- Added a targeted x86-64 Flush+Reload cache-timing harness
+  (`rust/src/bin/cache-timing.rs`, `xha24-cache-timing`, `npm run timing:cache`,
+  `npm run timing:cache:smoke`) on 2026-12-25 with no crypto-core, output, KAT,
+  profile, vector or round-count change. Two separate 20,000-sample runs pinned
+  to CPU 0 (`analysis/cache-timing-r1.txt`, `analysis/cache-timing-r1.json`)
+  target the 64-byte line at `SBOX + 128`: `control-constant` reports
+  `t = 0.44`/`0.130`, `control-leaky` detects the synthetic line access at
+  `t = 310.50`/`256.913`, `table-round` observes the expected secret-indexed
+  S-box line access at `t = 348.92`/`343.338`, and table-free `ct-round` and
+  `plane-permute` report no evidence on that line (`t = -1.92`/`1.47` and
+  `-0.103`/`1.178`). This is one CPU, one cache line, one round at 32 columns
+  and one 32-column plane permutation; it is not key recovery, a full cache
+  audit or a constant-time proof. Updated `docs/17-side-channel.md`,
+  `docs/13-evidence-ledger.md`, `docs/15-assurance-case.md`,
+  `docs/10-production-readiness.md`, `docs/12-security-comparison.md`,
+  `docs/09-comparison.md`, `docs/08-adversarial.md`,
+  `docs/05-implementation-notes.md`, `docs/07-mode-security.md`,
+  `docs/16-open-issues.md`, `README.md`, `SECURITY.md`, `analysis/README.md`,
+  `STRUCTURE.md`, `rust/README.md`, `native/README.md` and `wasm/README.md`.
 - Extended the JavaScript timing harness on 2026-12-23 to 50 workloads and
   recorded six r3 artifacts (`analysis/timing-js-{native,wasm,pure}-r3.{txt,json}`)
   with no crypto-core, output, KAT, profile, vector or round-count change. The

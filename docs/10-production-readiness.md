@@ -43,7 +43,7 @@ following are true. The list is deliberately conservative.
 | Permutation evidence | MILP bounds, one-byte, two-byte and bounded three-byte integral scans, symmetry and subspace scans, fixed-delta rotational-XOR and 10-bit algebraic-degree spot checks, clustering budget | Exact round counts, boomerang and clustering analysis, bit-based integral analysis, four-byte and wider-width higher-order scans, full RX and algebraic degree | **Partial** |
 | Constant-time code | Table-free `permuteCT` and `sboxCT`; keyed modes in both implementations default to it; Rust and the optional JS addon dispatch to AES-NI at every width when the CPU supports it; without AES-NI Rust keyed modes use the plane-resident bitsliced path at 32, 64 and 128 columns, which the optional WebAssembly tier also uses (SIMD128-vectorised) for whole-message operations (no AES-NI path) | Constant-time on target platforms, verified | **Blocker** |
 | Default path | Table-free for keyed modes in both implementations, with AES-NI dispatch at all widths in Rust and the optional JS addon when the CPU has `aes`/`sse4.1`/`avx`; without those features Rust keyed modes use the plane-resident bitsliced path at every supported width (scalar table-free only for unsupported widths), and the portable WebAssembly tier runs that SIMD128 plane path for whole-message operations including hash and XOF; pure JS uses its table-free path for keyed modes and table path for hash/XOF; table path only on explicit `tableFree: false`; hash and XOF use AES-NI in Rust/addon and keep the table path in pure JS | Safe path is the default everywhere, or the unsafe path is removed | **Partial** |
-| Side-channel testing | Fixed-versus-random timing runs on one x86-64 machine for the Rust keyed and direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and tag comparison, plus 50 JavaScript public-API workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers: controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`. All six r3 runs at 20,000 samples found no class-dependent timing in real workloads, with positive controls detected (`abs(t) = 198.15` to `251.18`) and largest real `abs(t) = 4.08`; one wasm human `open-fail-1024` cell in the earlier 23-workload r2 run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample repeat (`-1.88`). AES-NI is assumed data-independent, not measured. JavaScript runs were not affinity-pinned; other failure positions, arbitrary malformed inputs, validation errors, other engines and CPUs, and cache timing are untested | Timing and cache measurements on target platforms, or a hardened implementation | **Partial** |
+| Side-channel testing | Fixed-versus-random timing runs on one x86-64 machine for the Rust keyed and direct plane paths at 32, 64 and 128 columns, the `/256-H` profile, the table path and tag comparison, plus 50 JavaScript public-API workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers: controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`. All six r3 runs at 20,000 samples found no class-dependent timing in real workloads, with positive controls detected (`abs(t) = 198.15` to `251.18`) and largest real `abs(t) = 4.08`; one wasm human `open-fail-1024` cell in the earlier 23-workload r2 run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample repeat (`-1.88`). AES-NI is assumed data-independent, not measured. JavaScript runs were not affinity-pinned; other failure positions, arbitrary malformed inputs, validation errors, other engines and CPUs are untested. A targeted x86-64 Flush+Reload test covers one 64-byte S-box line at `SBOX + 128`: it observed the expected table-path line access (`table-round` `t = 348.92`/`343.338`) and no evidence on that line for table-free `ct-round` and `plane-permute` (`|t| <= 1.92`), but other S-box lines, widths, full permutations, Prime+Probe and other engines/CPUs remain untested | Timing and cache measurements on target platforms, or a hardened implementation | **Partial** |
 | Known-answer vectors | 48 vectors, JS and Rust agree | Stable vectors per released version | **Partial** |
 | Differential testing | Fixed vectors, seeded property fuzzing, and 256 randomised JS versus Rust records in CI | Continuous randomised cross-implementation testing plus decoder fuzzing | **Partial** |
 | Key management | `docs/11` states a policy; the API does not enforce it | Lifetime, rotation, derivation and storage guidance, implemented | **Partial** |
@@ -86,8 +86,14 @@ These are real, but none of them substitutes for review.
   in all six r3 runs on one machine, with positive controls from
   `abs(t) = 198.15` to `251.18` and largest real `abs(t) = 4.08`. One wasm human
   `open-fail-1024` cell in the earlier 23-workload r2 run was borderline and did
-  not reproduce. See `docs/17-side-channel.md`. They are not a constant-time
-  proof and not a cache-timing test.
+  not reproduce. A targeted x86-64 Flush+Reload cache harness additionally tests
+  one 64-byte S-box line at `SBOX + 128`: on the same machine it observed the
+  expected secret-indexed table-line access in one table round at 32 columns
+  (`table-round` `t = 348.92` and `343.338`) and no evidence on that line for
+  table-free `ct-round` and `plane-permute` (`|t| <= 1.92`), with controls
+  behaving as expected. That is one CPU, one line and one round, not key
+  recovery, a full cache audit or a constant-time proof. See
+  `docs/17-side-channel.md`.
 - A non-normative conformance candidate runner (`npm run conformance`) that
   verifies the frozen manifest, KAT schema, Rust vector mix, splitmix64 round
   constants and all 72 vector checks, plus a deterministic self-contained
@@ -140,11 +146,16 @@ These are real, but none of them substitutes for review.
    positive controls detected and largest real `abs(t) = 4.08`
    (`docs/17-side-channel.md`); one wasm human `open-fail-1024` cell in the
    earlier r2 run was borderline and did not reproduce in the JSON run or a
-   targeted 60,000-sample repeat. That is not a proof, JavaScript runs were not
+   targeted 60,000-sample repeat. That is not a proof: JavaScript runs were not
    affinity-pinned, other failure positions, arbitrary malformed inputs,
-   validation errors and masked implementations are untimed, and there is no
-   cache-timing test. Other CPUs and engines, the WebAssembly runtime and JIT on
-   other engines, and masked implementations remain outside the argument.
+   validation errors and masked implementations are untimed. A targeted x86-64
+   Flush+Reload test covers one 64-byte S-box line at `SBOX + 128`
+   (`docs/17-side-channel.md` section 4.7): it observed the expected
+   secret-indexed table-line access in one table round at 32 columns
+   (`t = 348.92` and `343.338`) and no evidence on that line for table-free
+   `ct-round` and `plane-permute` (`|t| <= 1.92`), but other S-box lines,
+   widths, full permutations, cache attacks beyond Flush+Reload, other CPUs and
+   engines, the WebAssembly runtime and JIT on other engines remain untested.
    Best-effort source-level zeroization exists across the tiers (see the gap
    matrix and `docs/17-side-channel.md` section 9), but it does not provide an
    exhaustive-erasure guarantee for compiler, register, allocator or engine
@@ -171,8 +182,9 @@ minimum sequence is:
 3. Obtain an independent review and record every finding in
    `docs/08-adversarial.md`, including the ones that are accepted rather than
    fixed.
-4. Extend the timing harness with cache measurements, other failure positions
-   and malformed inputs, and multi-platform coverage, and document the platforms
+4. Extend the timing and cache harnesses to other S-box lines, widths, full
+   permutations, other failure positions, malformed inputs, cache attacks
+   beyond Flush+Reload and multi-platform coverage, and document the platforms
    on which the constant-time claim is and is not supported.
 5. Implement the policy in `docs/11` inside the deployment envelope, or keep key
    management entirely outside the library and document the interface.

@@ -80,13 +80,17 @@ another platform.
   temporaries, registers, allocator metadata or the JavaScript engine, and
   caller-owned inputs are not wiped (`docs/17-side-channel.md` section 9).
 - AES-NI is data-independent by design, but that is an assumption about the
-  hardware, not a proof of constant-time execution. There is no cache-timing
-  test and no guarantee about other CPUs or the JIT path. A fixed-versus-random
-  timing screen of the `/256` public API (`permuteCT`, `seal`, `ctEqual`) on the
-  native tier at 20,000 samples found no class-dependent timing with the
-  positive control detected (`analysis/timing-js-native-r1.*`), but it was not
-  affinity-pinned and covers one machine and one input model, not wider public
-  API modes, error paths or other CPUs.
+  hardware, not a proof of constant-time execution. The addon itself is not
+  cache-tested; a targeted x86-64 Flush+Reload screen of one Rust S-box line
+  (`SBOX + 128`, `table-round` `t = 348.92`/`343.338`, table-free `ct-round`
+  and `plane-permute` `|t| <= 1.92`) does not cover the addon, other cache
+  lines or other CPUs, and there is no guarantee about other CPUs or the JIT
+  path. Fixed-versus-random timing screens of 50 JavaScript public-API
+  workloads now cover the native tier along with the WebAssembly and pure tiers
+  (`docs/17-side-channel.md`); the earlier `/256` screen
+  (`analysis/timing-js-native-r1.*`) also found no class-dependent timing. These
+  runs were not affinity-pinned and cover one machine and one input model, not
+  other error paths or other CPUs.
 - Native acceleration is a performance choice, not a security upgrade. XHA-24
   remains a research design and is not a replacement for AES-GCM,
   ChaCha20-Poly1305, SHA-2, SHA-3 or BLAKE3.

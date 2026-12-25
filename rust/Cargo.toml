@@ -26,6 +26,10 @@ name = "xha24-bitslice"
 path = "src/bin/bitslice.rs"
 
 [[bin]]
+name = "xha24-cache-timing"
+path = "src/bin/cache-timing.rs"
+
+[[bin]]
 name = "xha24-aesni-bench"
 path = "src/bin/aesni-bench.rs"
 

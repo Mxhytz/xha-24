@@ -34,11 +34,17 @@ production gap analysis is in
 
 - No verified constant-time implementation. Fixed-versus-random timing screens
   cover one machine, one input model, 50 JavaScript workloads (2 controls and
-  48 real) and the Rust keyed and plane paths at all widths; cache, power,
-  fault, other CPUs and engines, other failure positions, arbitrary malformed
-  inputs, validation errors and masked implementations are untested. One wasm
-  human `open-fail-1024` screen in the earlier r2 run was borderline and did
-  not reproduce.
+  48 real) and the Rust keyed and plane paths at all widths. A targeted x86-64
+  Flush+Reload screen of one 64-byte S-box line at `SBOX + 128` observed the
+  expected secret-indexed table-line access in one table round at 32 columns
+  (`table-round` `t = 348.92` and `343.338`) and no evidence on that line for
+  table-free `ct-round` and `plane-permute` (`|t| <= 1.92`); it covers one CPU,
+  one line and one round, not key recovery or a full cache audit. Other S-box
+  lines, widths, full permutations, other cache attacks, power, fault, other
+  CPUs and engines, other failure positions, arbitrary malformed inputs,
+  validation errors and masked implementations are untested. One wasm human
+  `open-fail-1024` screen in the earlier r2 run was borderline and did not
+  reproduce.
 - Zeroization is best-effort source-level cleanup. There is no exhaustive
   erasure guarantee, no formal memory-hardening tool, and no policy for
   deployment key storage, swap or core dumps.

@@ -1,6 +1,6 @@
 # Assurance case
 
-Status: internal assurance case, updated 2026-12-23. It does not claim independent
+Status: internal assurance case, updated 2026-12-25. It does not claim independent
 assurance and it does not change the project label: **experimental, unreviewed,
 do not protect real data with this.**
 
@@ -67,8 +67,9 @@ project, so it checks specification-to-vector consistency, not independence.
 | A11 | Clustering and even-split boomerang budgets are large | Arithmetic | `docs/06-cryptanalysis.md` sections 7d and 7e | Existence of the required clusters is unproven |
 | A12 | SIV, commitment and `XHA-24-SC` reduce to the stated assumptions | Argued | `docs/07-mode-security.md` | Conditional on an ideal permutation; multi-user cases open |
 | A13 | Keyed modes avoid secret-indexed table loads by default, and Rust and the optional JS addon dispatch to AES-NI at every width when the CPU supports it; without AES-NI Rust keyed modes use the plane-resident bitsliced path at every supported width and the optional WebAssembly tier uses that SIMD128-vectorised path for whole-message operations | Tested | JavaScript and Rust tests; `tests/native.test.js`; `tests/wasm.test.js`; scalar table-free remains only for unsupported widths; pure JS uses its table-free path | Not a constant-time guarantee; AES-NI is assumed data-independent; the WebAssembly tier has no AES-NI path, requires SIMD128 or falls back to pure JS, and wipes used linear-memory scratch per adapter call as best-effort cleanup (A13c) |
-| A13b | Fixed-versus-random timing tests show no class-dependent timing at 20,000 samples in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or 50 JavaScript API workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.*` (all-width Rust), `analysis/timing-js-native-r3.*`, `analysis/timing-js-wasm-r3.*`, `analysis/timing-js-pure-r3.*` (JavaScript tiers, 50 workloads); historical `analysis/timing-js-*-r2.*` (23 workloads), targeted `analysis/timing-js-wasm-open-fail-1024-r2.json`, `analysis/timing-js-*-r1.*`, `analysis/timing-r3.*` (AES-NI `/256`) and `analysis/timing-r2.*` (plane `/256`) | One CPU and input model; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API covers controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`; other failure positions, arbitrary malformed inputs, validation errors and masked implementations are untimed; r4 positive control `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`; JavaScript r3 positive controls 198.15 to 251.18, negative control at most 2.89, largest real `abs(t)` 3.35 native, 3.02 wasm, 3.59 pure in the JSON runs (human maxima 3.34, 2.54, 4.08), all 48 real workloads `no evidence` in all six runs; earlier r2 wasm human `open-fail-1024` `t = -4.76` was borderline and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`), and r3 repeated it with no evidence (wasm human `-1.79`, JSON `1.33`); the table path's null result is not safety; no cache test; engine/JIT timing included but not a constant-time guarantee; AES-NI is assumed data-independent |
+| A13b | Fixed-versus-random timing tests show no class-dependent timing at 20,000 samples in the Rust keyed permutation at 32, 64 and 128 columns, the direct plane paths at those widths, the tag comparison, or 50 JavaScript API workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers | Measured | `docs/17-side-channel.md`, `analysis/timing-r4.*` (all-width Rust), `analysis/timing-js-native-r3.*`, `analysis/timing-js-wasm-r3.*`, `analysis/timing-js-pure-r3.*` (JavaScript tiers, 50 workloads); historical `analysis/timing-js-*-r2.*` (23 workloads), targeted `analysis/timing-js-wasm-open-fail-1024-r2.json`, `analysis/timing-js-*-r1.*`, `analysis/timing-r3.*` (AES-NI `/256`) and `analysis/timing-r2.*` (plane `/256`) | One CPU and input model; Rust pinned to CPU 0, JavaScript runs not pinned; JavaScript public API covers controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`; other failure positions, arbitrary malformed inputs, validation errors and masked implementations are untimed; r4 positive control `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`; JavaScript r3 positive controls 198.15 to 251.18, negative control at most 2.89, largest real `abs(t)` 3.35 native, 3.02 wasm, 3.59 pure in the JSON runs (human maxima 3.34, 2.54, 4.08), all 48 real workloads `no evidence` in all six runs; earlier r2 wasm human `open-fail-1024` `t = -4.76` was borderline and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`), and r3 repeated it with no evidence (wasm human `-1.79`, JSON `1.33`); the table path's null result is not safety; a separate targeted Flush+Reload test covers one Rust table S-box line (A13d) and is not a full cache audit; engine/JIT timing included but not a constant-time guarantee; AES-NI is assumed data-independent |
 | A13c | Built-in paths perform best-effort zeroization and scratch cleanup across Rust, native addon, WebAssembly ABI/JS adapter and pure JavaScript | Tested | `docs/17-side-channel.md` section 9; `tests/wipe.test.js`, `tests/wasm.test.js`, Rust unit tests and native `OutputGuard` tests; `npm test` | Source-level volatile/fill wipes observed at tested call sites, not exhaustive erasure or constant-time evidence; compiler temporaries, registers, allocator copies, JS/wasm engine internals, successful outputs and caller-owned inputs remain outside; custom `ByteSink` sinks must wipe/discard unauthenticated output themselves; no formal memory-hardening tool |
+| A13d | A targeted x86-64 Flush+Reload test detects the expected secret-indexed cache-line access in one round of the table S-box path, while table-free `ct-round` and `plane-permute` show no evidence on the same line | Measured | `docs/17-side-channel.md` section 4.7; `rust/src/bin/cache-timing.rs` (`xha24-cache-timing`); `analysis/cache-timing-r1.txt`, `analysis/cache-timing-r1.json` (two separate 20,000-sample runs, 2,000 warm-up, CPU 0, 2026-12-25); `npm run timing:cache`, `npm run timing:cache:smoke` | One Intel i5-6200U CPU, one 64-byte line at `SBOX + 128`, one `apply_round` at 32 columns (24-round schedule) and one `permute_planes` at 32 columns / 24 rounds; Run A `table-round` `t = 348.92`, `control-leaky` `310.50`, `ct-round` `-1.92`, `plane-permute` `1.47`, `control-constant` `0.44`; run B `343.338`, `256.913`, `-0.103`, `1.178`, `0.130`. The expected table leak confirms the documented cache risk on one line; not key recovery, not a full cache audit or constant-time proof; other S-box lines, widths, full permutations, Prime+Probe, other CPUs/engines, power, fault and speculative attacks remain open |
 | A14 | The evidence artifacts do not contradict each other | Tested | `analysis/verify_evidence.js` | Internal consistency only |
 | A14b | The packed artifact keeps every relative Markdown link | Tested | `scripts/check-pack.js` | Link integrity only |
 | A14c | The non-normative freeze manifest check, conformance runner and deterministic specification bundle agree with the pinned manifest and vectors | Tested | `scripts/check-spec-freeze.js`, `scripts/conformance.js`, `scripts/spec-bundle.js`, `tests/conformance.test.js`, `docs/19-conformance-candidate.md`; `npm run spec:check`, `npm run conformance`, `npm run spec:bundle:check` | Internal consistency and packaging only; all three run in CI and `spec:check` is in `npm run verify`; the same project wrote the specification, vectors and implementations; not a standard, independent conformance test or review |
@@ -120,8 +121,13 @@ project, so it checks specification-to-vector consistency, not independence.
   (below the 4.5 screening threshold). That is not a proof: other failure
   positions, arbitrary malformed inputs, validation errors and masked
   implementations are untimed, the JavaScript runs were not affinity-pinned,
-  other CPUs and engines are untested, and no cache-timing, power or fault test
-  has been run. One wasm human `open-fail-1024` cell in the earlier r2 run was
+  other CPUs and engines are untested, and no power or fault test has been run.
+  A targeted Flush+Reload test (A13d) observed the expected secret-indexed
+  S-box line access in one table round at 32 columns (`table-round`
+  `t = 348.92` and `343.338`) and no evidence on that line for table-free
+  `ct-round` and `plane-permute` (`|t| <= 1.92`); it covers one CPU, one cache
+  line and one round, not key recovery or a full cache audit. One wasm human
+  `open-fail-1024` cell in the earlier r2 run was
   borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a
   targeted 60,000-sample repeat (`-1.88`); r3 repeated it with no evidence. The
   WebAssembly tier runs SIMD128 software code whose engine/JIT timing is part
@@ -146,8 +152,9 @@ project, so it checks specification-to-vector consistency, not independence.
 - The JavaScript and Rust implementations diverge on a KAT or differential
   record.
 - A solver or model error is found that changes a lower bound.
-- The timing self-test fails, or a later timing run finds a class-dependent
-  difference in a table-free workload.
+- A timing or cache-timing self-test fails, a later timing run finds a
+  class-dependent difference in a table-free workload, or the expected
+  `control-leaky`/`table-round` detection disappears.
 - A published attack breaks a claim in the evidence ledger.
 
 ## 8. What would raise assurance
@@ -165,10 +172,12 @@ The sequence is the same as in `docs/12-security-comparison.md` section 7:
    boomerang work, including three-byte and wider-width scans.
 4. Extend timing measurements to other failure positions, arbitrary malformed
    inputs, validation errors, other CPUs, JavaScript engines and WebAssembly
-   runtimes, add cache, power and fault tests, and close the remaining
-   implementation gaps. The Rust keyed and plane paths at all widths and 50
-   JavaScript public-API workloads (2 controls and 48 real) on the native,
-   WebAssembly and pure tiers now have fixed-versus-random records in
+   runtimes, extend the targeted cache test to other S-box lines, widths, full
+   permutations and cache attacks, add power and fault tests, and close the
+   remaining implementation gaps. The Rust keyed and plane paths at all widths
+   and 50 JavaScript public-API workloads (2 controls and 48 real) on the
+   native, WebAssembly and pure tiers have fixed-versus-random records, and one
+   S-box cache line has a targeted Flush+Reload record, in
    `docs/17-side-channel.md`; the rest remains open.
 5. Close the multi-user and nonce-misuse arguments for the modes.
 6. Publish the results, including the negative ones, and wait for attack.
@@ -186,6 +195,7 @@ npm run spec:check
 npm run conformance
 npm run spec:bundle:check
 npm run check
+npm run timing:cache:smoke
 npm run rust:test
 npm run rust:kat
 npm run diff

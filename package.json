@@ -48,6 +48,8 @@
     "timing:smoke": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-timing -- --self-test",
     "timing:js": "node scripts/timing-js.js",
     "timing:js:smoke": "node scripts/timing-js.js --self-test",
+    "timing:cache": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-cache-timing --",
+    "timing:cache:smoke": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-cache-timing -- --self-test",
     "bitslice": "cargo run --release --manifest-path rust/Cargo.toml --bin xha24-bitslice --",
     "pack:check": "node scripts/check-pack.js",
     "spec:check": "node scripts/check-spec-freeze.js",

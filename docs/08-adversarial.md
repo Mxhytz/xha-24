@@ -134,13 +134,19 @@ markers `0x11`, `0x12`, `0x13`.
   `seal-256h`), below the 4.5 screening threshold; an earlier r2 wasm human
   `open-fail-1024` cell was borderline (`t = -4.76`) and did not reproduce in
   the JSON run (`1.25`) or a targeted 60,000-sample repeat (`-1.88`). They are
-  not a proof: cache timing is untested, other failure positions, arbitrary
-  malformed inputs, validation errors and masked implementations are untimed,
-  the JavaScript runs were not affinity-pinned, other CPUs and engines are
-  untested, AES-NI is assumed data-independent rather than tested, and the
-  pure-JS `hash`/`xof` paths still default to the table path. Best-effort
-  zeroization and scratch cleanup exist across tiers but are not an
-  exhaustive-erasure guarantee (`docs/17-side-channel.md` section 9).
+  not a proof: other failure positions, arbitrary malformed inputs, validation
+  errors and masked implementations are untimed, the JavaScript runs were not
+  affinity-pinned, other CPUs and engines are untested, AES-NI is assumed
+  data-independent rather than tested, and the pure-JS `hash`/`xof` paths still
+  default to the table path. The table path's cache risk is not hypothetical: a
+  targeted x86-64 Flush+Reload test of the 64-byte S-box line at `SBOX + 128`
+  observed the expected secret-indexed table-line access in one table round at
+  32 columns (`table-round` `t = 348.92` and `343.338`) and no evidence on that
+  line for table-free `ct-round` and `plane-permute` (`|t| <= 1.92`). That
+  covers one CPU, one line and one round; it is not key recovery, a full cache
+  audit or a constant-time proof. Best-effort zeroization and scratch cleanup
+  exist across tiers but are not an exhaustive-erasure guarantee
+  (`docs/17-side-channel.md` section 9).
 - **External review.** None.
 
 ## 5. Test inventory

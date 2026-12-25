@@ -169,11 +169,14 @@ accelerator; rebuild from source for a different architecture or toolchain.
   software code whose timing depends on the WebAssembly engine, JIT and host
   CPU. The table-free path has no secret-indexed lookup in the source and uses
   fixed-width vector operations, but cache-timing behaviour and JIT code
-  generation are not verified. A fixed-versus-random timing screen of the `/256`
-  public API (`permuteCT`, `seal`, `ctEqual`) on this tier at 20,000 samples
-  found no class-dependent timing with the synthetic-leak positive control
-  detected (`analysis/timing-js-wasm-r1.*`), but it was not affinity-pinned and
-  covers one engine, one input model and one profile; it is not a
+  generation are not verified. A targeted x86-64 Flush+Reload cache test covers
+  one Rust S-box line in the Rust harness, not this WebAssembly tier or its
+  engine (`docs/17-side-channel.md` section 4.7). Fixed-versus-random timing
+  screens cover 50 JavaScript public-API workloads (2 controls and 48 real) in
+  the r3 runs on this tier, with no evidence for any real workload and controls
+  detected; the earlier `/256` screen (`analysis/timing-js-wasm-r1.*`) also
+  found no class-dependent timing. These runs were not affinity-pinned and
+  cover one engine, one input model and one machine; they are not a
   constant-time guarantee for WebAssembly or other engines. An engine without
   SIMD128 falls back to pure JavaScript rather than running this module.
 - The scratch region in linear memory holds copies of keys, nonces, associated

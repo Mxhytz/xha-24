@@ -273,6 +273,7 @@ cryptanalysis; `docs/15-assurance-case.md` states the scope.
 | `timing-js-native-r3.txt`, `timing-js-native-r3.json` | JavaScript public-API timing runs, 50 workloads, native N-API tier (2026-12-23) |
 | `timing-js-wasm-r3.txt`, `timing-js-wasm-r3.json` | JavaScript public-API timing runs, 50 workloads, WebAssembly tier (2026-12-23) |
 | `timing-js-pure-r3.txt`, `timing-js-pure-r3.json` | JavaScript public-API timing runs, 50 workloads, pure-JavaScript tier (2026-12-23) |
+| `cache-timing-r1.txt`, `cache-timing-r1.json` | targeted x86-64 Flush+Reload cache-timing runs (run A human, run B JSON, 2026-12-25) |
 | `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
 
 ### Benchmark protocol
@@ -347,8 +348,21 @@ public API (`permuteCT`, `seal`, `ctEqual`) for the three tiers; separate human
 and JSON runs all reported no class-dependent timing, with positive controls
 from 127.07 to 411.90 and largest real `abs(t) = 2.47`. The JavaScript runs
 were not affinity-pinned. These are screening measurements, not proofs of
-constant time and not cache tests; see `../docs/17-side-channel.md` for the
-full scope, limits and the earlier `timing-r1` through `timing-r3` history.
+constant time; a separate targeted cache test covers one S-box line as below.
+See `../docs/17-side-channel.md` for the full scope, limits and the earlier
+`timing-r1` through `timing-r3` history.
+
+The cache artifacts `cache-timing-r1.txt` (run A, human) and
+`cache-timing-r1.json` (run B, JSON) are separate 20,000-sample runs of
+`xha24-cache-timing` (2,000 warm-up, 1% trimmed Welch t-test) pinned to CPU 0
+on 2026-12-25. They target the 64-byte line containing `SBOX[128]`:
+`control-constant` reports `t = 0.44`/`0.130`, `control-leaky` detects the
+synthetic line access at `310.50`/`256.913`, `table-round` observes the
+expected secret-indexed S-box line access at `348.92`/`343.338`, and table-free
+`ct-round` and `plane-permute` report no evidence on that line
+(`-1.92`/`1.47` and `-0.103`/`1.178`). That is one CPU, one cache line, one
+table round at 32 columns and one 32-column plane permutation; it is not key
+recovery, a full cache audit or a constant-time proof.
 
 Every number quoted in `docs/` should be reproducible from a file in this
 directory: a bound from `bounds-cols<N>.json`, an upper bound from a

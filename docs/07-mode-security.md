@@ -456,9 +456,11 @@ length, and `/256-H` keeps all three.
   WebAssembly tier has no AES-NI path and uses that SIMD128-vectorised plane
   path for whole-message operations. Constant-time execution is not proven;
   fixed-versus-random timing screens exist for the Rust paths and the `/256`
-  JavaScript tiers ([`17-side-channel.md`](17-side-channel.md)), but they are
-  not a proof or a cache test. A verified constant-time implementation is a v2
-  requirement.
+  JavaScript tiers ([`17-side-channel.md`](17-side-channel.md)), and a separate
+  targeted x86-64 Flush+Reload screen covers one 64-byte S-box line
+  (`table-round` `t = 348.92`/`343.338`; `ct-round` and `plane-permute`
+  `|t| <= 1.92`). None is a proof or a full cache audit. A verified
+  constant-time implementation is a v2 requirement.
 - It does not replace external review.
 
 ## 11. Gate 3 check

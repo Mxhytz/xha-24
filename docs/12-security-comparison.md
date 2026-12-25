@@ -97,8 +97,8 @@ AEAD has a similar first-block leak, which is executed and documented in
   operations with no AES-NI path, and otherwise pure JavaScript is the
   fallback. An engine without SIMD128 falls back to pure JavaScript. This is
   not a verified constant-time implementation: there is no masked arithmetic,
-  no cache measurement and no proof. Fixed-versus-random timing tests at 20,000
-  samples cover the Rust keyed and direct plane paths at 32, 64 and 128
+  no proof and only a narrow cache screen. Fixed-versus-random timing tests at
+  20,000 samples cover the Rust keyed and direct plane paths at 32, 64 and 128
   columns, the `/256-H` profile, the table path and tag comparison, and 50
   JavaScript public-API workloads (2 controls and 48 real) on the native,
   WebAssembly and pure tiers (controls, `permuteCT`, `seal`, `open`,
@@ -112,10 +112,17 @@ AEAD has a similar first-block leak, which is executed and documented in
   (`-1.88`). The JavaScript runs were not affinity-pinned, other failure
   positions, arbitrary malformed inputs, validation errors and masked
   implementations are untimed, other engines and CPUs are untested, and the
-  AES-NI path trusts the hardware AES unit to be data-independent. Hash and
-  XOF use the AES-NI path in Rust and the addon, the SIMD128 plane path in
-  the WebAssembly tier, and keep the table path in pure JavaScript and as
-  Rust's table fallback because their input is public.
+  AES-NI path trusts the hardware AES unit to be data-independent. A separate
+  targeted x86-64 Flush+Reload test directly observed the expected
+  secret-indexed S-box cache-line access in the table path for one 64-byte line
+  at 32 columns (`table-round` `t = 348.92` and `343.338`), while table-free
+  `ct-round` and `plane-permute` showed no evidence on that line (`|t| <= 1.92`).
+  It covers one CPU, one line, one round and one width, is not key recovery, a
+  full cache audit or a constant-time proof, and leaves other cache lines,
+  widths, full permutations, Prime+Probe and other CPUs and engines untested.
+  Hash and XOF use the AES-NI path in Rust and the addon, the SIMD128 plane
+  path in the WebAssembly tier, and keep the table path in pure JavaScript and
+  as Rust's table fallback because their input is public.
 - XHA-24's AES-NI path is x86-64-specific and the JavaScript addon is an
   optional, platform-specific binary. Hosts without those features fall back to
   the portable WebAssembly tier, which is about 3.4x to 9.4x slower than the
@@ -158,9 +165,10 @@ The measured comparison is in `docs/09-comparison.md`. The summary:
   `open-fail-1024` screen in the earlier r2 run was borderline (`t = -4.76`)
   and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample
   repeat (`-1.88`). They are not a constant-time proof, cover one machine and
-  one input model, do not test caches, other failure positions or arbitrary
-  malformed inputs, leave the JavaScript runs unpinned, and trust AES-NI rather
-  than measuring it (`docs/17-side-channel.md`).
+  one input model, test cache timing only on one S-box line in a separate
+  targeted test, do not cover other failure positions or arbitrary malformed
+  inputs, leave the JavaScript runs unpinned, and trust AES-NI rather than
+  measuring it (`docs/17-side-channel.md`).
 - BLAKE3 is faster still, and parallel.
 
 XHA-24 has no assurance argument to set against those numbers, and the wider
@@ -187,8 +195,9 @@ There is no shortcut. The minimum credible sequence is:
    public-API workloads (2 controls and 48 real) on the native, WebAssembly and
    pure tiers have a first measurement (`docs/17-side-channel.md`), but other
    failure positions, arbitrary malformed inputs, validation errors, other
-   platforms and engines, a masked implementation, a cache test and a
-   measurement of the AES unit's data independence are still missing.
+   platforms and engines, a masked implementation, broader cache coverage
+   beyond the one-line Flush+Reload screen, and a measurement of the AES unit's
+   data independence are still missing.
 5. Add multi-user and nonce-misuse arguments for the modes.
 6. Publish the results, including negative ones, and wait for others to attack
    them.

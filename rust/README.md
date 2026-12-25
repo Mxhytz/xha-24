@@ -214,8 +214,41 @@ at `/256`, malformed SC version and short frames at `/256` and `/1024`, and
 That is a measurement, not a constant-time proof: it is one CPU, one compiler
 and one input model, the JavaScript runs were not affinity-pinned, other
 failure positions, arbitrary malformed inputs and validation errors are
-untimed, and it is not a cache-timing test. The full method, results and limits
-are in `../docs/17-side-channel.md`.
+untimed. A separate targeted x86-64 Flush+Reload cache test covers one S-box
+line as below. The full method, results and limits are in
+`../docs/17-side-channel.md`.
+
+## Cache timing
+
+`xha24-cache-timing` (`src/bin/cache-timing.rs`, `npm run timing:cache`,
+`npm run timing:cache:smoke`) is an x86-64 Flush+Reload test of the 64-byte
+cache line containing `SBOX[128]` (two lines after the line containing
+`SBOX[0]`). Each sample flushes the target line, runs one workload, and times
+one volatile reload with `RDTSC`; the 1% trimmed Welch t-test and thresholds
+match `xha24-timing`. The five workloads are `control-constant` (negative
+control), `control-leaky` (synthetic positive control), `table-round` (one
+`apply_round` at 32 columns, where class 0 uses `rc[0]` so every S-box index is
+0 and class 1 uses `rc[0] XOR random` so its lookups cover the table),
+`ct-round` (the same two states through table-free `apply_round_ct`) and
+`plane-permute` (fixed versus random bytes through `bitslice::permute_planes`
+at 32 columns / 24 rounds).
+
+```console
+$ cargo run --release --bin xha24-cache-timing -- --samples 20000 --warmup 2000 --label "machine"
+$ cargo run --release --bin xha24-cache-timing -- --samples 20000 --warmup 2000 --json
+$ cargo run --release --bin xha24-cache-timing -- --self-test
+```
+
+Two separate runs pinned to CPU 0 on 2026-12-25
+(`../analysis/cache-timing-r1.txt` human and `../analysis/cache-timing-r1.json`
+JSON) gave: `control-constant` `t = 0.44`/`0.130`; `control-leaky`
+`310.50`/`256.913`; `table-round` `348.92`/`343.338` (expected secret-indexed
+S-box line access); `ct-round` `-1.92`/`-0.103`; and `plane-permute`
+`1.47`/`1.178`. The table result confirms the documented cache risk on one
+line. It covers one CPU, one cache line, one table round at 32 columns and one
+32-column plane permutation; it is not key recovery, a full cache audit or a
+constant-time proof, and does not cover other S-box lines, widths, full
+permutations, Prime+Probe, other CPUs/engines, power or fault attacks.
 
 This harness is also what exposed the codegen discrepancy above. Run it on a
 quiet machine and do not make it a per-push CI gate; timing noise on a shared
@@ -283,6 +316,7 @@ other copies outside the explicitly wiped buffers can retain values. See
 | `src/bin/bench.rs` | throughput measurement |
 | `src/bin/aesni-bench.rs` | rounds sweep, AESENC-only floor and hash fit |
 | `src/bin/timing.rs` | fixed-versus-random timing harness for all widths and modes, with controls |
+| `src/bin/cache-timing.rs` | targeted x86-64 Flush+Reload cache-timing harness for one S-box line, with controls |
 | `src/bin/bitslice.rs` | S-box and plane-permutation benchmark |
 | `tests/vectors.txt` | generated; do not edit |
 
@@ -301,7 +335,12 @@ other copies outside the explicitly wiped buffers can retain values. See
   workloads (2 controls and 48 real) on the native, WebAssembly and pure tiers
   (`../docs/17-side-channel.md`). Those measurements are not proofs, cover one
   machine and one input model, and leave other failure positions, arbitrary
-  malformed inputs, validation errors and cache timing untested.
+  malformed inputs and validation errors untested. A separate targeted x86-64
+  Flush+Reload test covers one 64-byte S-box line and observes the expected
+  table-path line access while `ct-round` and `plane-permute` show no evidence
+  on that line; it is not a full cache audit and leaves other S-box lines,
+  widths, full permutations, cache attacks beyond Flush+Reload and other CPUs
+  untested.
 - **SIMD and `unsafe` are confined to a few modules and the supported widths.**
   `src/aesni.rs` implements `/256`, `/512` and `/1024` on x86-64 behind a
   runtime `aes`/`sse4.1`/`avx` check, so a CPU without those features falls

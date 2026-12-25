@@ -53,14 +53,20 @@ a new finding unless it enables a break beyond the stated model. Fixed-versus-
 random timing screens exist for the Rust keyed and direct plane paths at 32, 64
 and 128 columns, the `/256-H` profile, the table path and tag comparison, and
 50 JavaScript public-API workloads (2 controls and 48 real) on the native,
-WebAssembly and pure tiers ([`docs/17-side-channel.md`](docs/17-side-channel.md)).
+WebAssembly and pure tiers, and a targeted x86-64 Flush+Reload test of the
+64-byte S-box line at `SBOX + 128` observed the expected secret-indexed
+table-line access in one table round at 32 columns (`table-round`
+`t = 348.92` and `343.338`) with no evidence on that line for table-free
+`ct-round` and `plane-permute` (`|t| <= 1.92`) ([`docs/17-side-channel.md`](docs/17-side-channel.md)).
 The JavaScript screens cover controls, `permuteCT`, `seal`, `open`,
 SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
 failure screens at `/256`, malformed SC version and short frames at `/256` and
 `/1024`, and `ctEqual`. They are one-machine screening evidence, not a
-constant-time proof; they do not cover cache timing, other failure positions,
-arbitrary malformed inputs, validation errors or masked implementations, and
-the JavaScript runs were not affinity-pinned. Built-in paths perform
+constant-time proof; the cache test covers one CPU, one cache line, one round
+and one width, not key recovery or a full cache audit; other cache lines,
+widths, full permutations, Prime+Probe, other failure positions, arbitrary
+malformed inputs, validation errors and masked implementations are untested,
+and the JavaScript runs were not affinity-pinned. Built-in paths perform
 best-effort source-level wipes of selected key/state/scratch buffers and
 failed-open outputs ([`docs/17-side-channel.md`](docs/17-side-channel.md)
 section 9). These reduce residency windows but are not an exhaustive-erasure

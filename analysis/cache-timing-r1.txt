@@ -1,0 +1,18 @@
+XHA-24 Flush+Reload cache timing harness
+samples=20000 warmup=2000 seed=0x9e3779b97f4a7c15 trim=1% os=windows arch=x86_64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+label=flush-reload-r1
+
+workload                  n0      n1      mean0_cyc      mean1_cyc      diff         t  verdict
+control-constant       10017    9983          233.6          233.2    -0.17%      0.44  no evidence
+control-leaky          10009    9991          235.5           43.1   -81.70%    310.50  LEAK
+table-round             9940   10060          233.8           43.7   -81.30%    348.92  LEAK
+ct-round               10034    9966          238.1          239.8     0.69%     -1.92  no evidence
+plane-permute          10055    9945          231.7          231.0    -0.28%      1.47  no evidence
+
+Metric: cycles for one volatile reload of the 64-byte target line
+after the workload. |t| >= 10: class-dependent cache state;
+4.5 <= |t| < 10: suspicious; |t| < 4.5: no evidence at this sample
+size. Means are 1% trimmed. control-leaky must show a difference.
+table-round is expected to show one; ct-round and plane-permute
+are expected not to. A null result is not a constant-time proof.

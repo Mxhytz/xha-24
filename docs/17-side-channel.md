@@ -1,29 +1,40 @@
 # Side-channel timing: Rust and JavaScript tiers
 
 Status: **experimental, unreviewed, do not protect real data with this.** This
-document records timing measurements and best-effort zeroization/scratch
-cleanup. Neither is a constant-time certification or an exhaustive-erasure
-guarantee.
+document records fixed-versus-random timing measurements, a targeted
+Flush+Reload cache-timing screen and best-effort zeroization/scratch cleanup.
+None is a constant-time certification and the cleanup is not an
+exhaustive-erasure guarantee.
 
 ## 1. Question
 
 Does the table-free keyed path, or the public JavaScript API on any accelerator
 tier, show timing that depends on whether the input is fixed or random, under a
-dudect-style fixed-versus-random test with a positive control?
+dudect-style fixed-versus-random test with a positive control? Separately, does
+a targeted x86-64 Flush+Reload test observe the expected secret-indexed cache
+access in the table S-box, and does it see that access in table-free workloads?
 
-The answer recorded here is **no evidence at this sample size**, not "constant
-time". A null result is a statement about one test, one machine and one input
-model. It says nothing about cache attacks, power analysis, other CPUs,
-other WebAssembly engines or failed-authentication paths.
+The fixed-versus-random answer recorded here is **no evidence at this sample
+size**; the targeted cache answer is that **the expected table-path line access
+is observed and the tested table-free workloads show no evidence on that
+line**. Neither result is "constant time". A null result is a statement about
+one test, one machine, one input model and, for the cache test, one cache line
+and one round. It says nothing about power analysis, other cache attacks or
+lines, other CPUs, other WebAssembly engines or untested failure paths.
 
 ## 2. What is not claimed
 
 - This is not a proof of constant-time execution.
-- This is not a cache-timing test. There is no cache eviction, Flush+Reload,
-  Prime+Probe or performance-counter measurement. The table path is expected to
-  be risky, and this harness cannot see a cache attack against it.
+- The Flush+Reload screen is narrow: one x86-64 CPU, one 64-byte S-box cache
+  line, one round at 32 columns, one plane permutation at 32 columns and five
+  workloads. Its `table-round` result observes the expected secret-indexed
+  table access on that line; that confirms the documented table-path risk and
+  is not key recovery or a new break. It does not cover other S-box lines,
+  other widths, full permutations, Prime+Probe, speculative execution, other
+  CPUs or engines.
 - No claim is made about power, electromagnetic, fault or microarchitectural
-  attacks beyond the narrow fixed-versus-random timing test.
+  attacks beyond the narrow fixed-versus-random timing tests and the targeted
+  Flush+Reload screen.
 - The JavaScript tier measurements include the Node wrapper, dispatch, input
   copying, output allocation and V8 JIT or WebAssembly engine execution. They
   say nothing about constant-time guarantees of the engine, other engines or
@@ -174,7 +185,37 @@ garbage collection are part of the measurement. Each sample also copies the
 selected 16-byte AD and 64-byte message; those fixed input lengths are part of
 the input model, not a variable-length timing test.
 
-### 3.3 Machine and build
+### 3.3 Cache timing harness
+
+The cache harness is `rust/src/bin/cache-timing.rs` (`xha24-cache-timing`,
+`npm run timing:cache`). It is x86-64 only and uses `CLFLUSH`, `MFENCE`,
+`LFENCE` and `RDTSC`. For every sample it chooses the class with the seeded
+splitmix64 PRNG, prepares the workload input, flushes the 64-byte target line,
+runs the workload, and times one volatile reload of the target with
+`LFENCE; RDTSC; LFENCE; volatile read; LFENCE; RDTSC; LFENCE`. The target is
+the cache line containing `SBOX[128]`, two 64-byte lines after the line
+containing `SBOX[0]` regardless of the table's alignment. The metric is reload
+cycles: on this host a cache hit is roughly 43 cycles and a miss roughly 230 to
+250 cycles. The same 1% trimmed means, Welch t-test and screening thresholds
+as the other harnesses are applied.
+
+| Workload | Class 0 | Class 1 | Expected result on target line |
+|---|---|---|---|
+| `control-constant` | reads control table line 0 | reads control table line 0 | `no evidence` (negative control; target line untouched) |
+| `control-leaky` | reads control table line 0 | reads control table line 2 | `LEAK` (positive control; class 1 loads target line) |
+| `table-round` | `apply_round` on `rc[0]`; after the constant XOR every S-box index is 0 | `apply_round` on `rc[0] XOR random`; its 128 lookups cover the S-box | `LEAK` (expected secret-indexed table-line access) |
+| `ct-round` | the same two states through table-free `apply_round_ct` | same | `no evidence` on target line |
+| `plane-permute` | `bitslice::permute_planes` on fixed bytes at 32 columns / 24 rounds | the same permutation on random bytes | `no evidence` on target line |
+
+Defaults are 20,000 samples and 2,000 warm-up samples. The harness accepts
+`--samples`, `--warmup`, `--seed`, `--label`, `--only LIST`, `--json`, `--quick`
+(2,000 samples / 500 warm-up) and `--self-test` (the two controls only; defaults
+to 5,000 samples / 1,000 warm-up and fails if `control-leaky` has `|t| < 10` or
+`control-constant` has `|t| >= 10`). JSON records `metric = reload_cycles`,
+`target_line_bytes = 64`, sample counts, seed, trim fraction and per-result
+`n0`, `n1`, trimmed means and standard deviations, `diff_pct`, `t` and verdict.
+
+### 3.4 Machine and build
 
 | Item | Value |
 |---|---|
@@ -184,16 +225,17 @@ the input model, not a variable-length timing test.
 | Rust compiler | rustc 1.100.1 (20ddd0171 2026-11-25) |
 | Rust build | release, `lto = "fat"`, `codegen-units = 1`, `panic = "abort"` |
 | Rust runs | 20,000 samples, 2,000 warm-up, 1% trim, seed `0x9e3779b97f4a7c15` |
+| Cache runs | 20,000 samples, 2,000 warm-up, 1% trim, seed `0x9e3779b97f4a7c15`; target 64-byte line at `SBOX + 128`; five workloads |
 | JavaScript runs | 20,000 samples, 5,000 warm-up, 1% trim, seed `0x9e3779b9`; r3 covers 50 workloads (2 controls and 48 real) across four profiles, SIV/commit/SC at all profiles, failure and malformed-frame screens |
-| Affinity | Rust r4 runs pinned to CPU 0; JavaScript runs not affinity-pinned |
+| Affinity | Rust r4 and cache r1 runs pinned to CPU 0 (cache runs verified affinity mask 1); JavaScript runs not affinity-pinned |
 | WebAssembly module | deterministic SIMD128 build, 104,531 bytes, no imports |
 
 The machine was not otherwise idle. The laptop is a dual-core mobile part with
 shared thermal and power limits, so run-to-run variation is expected and is
 visible in the results. The JavaScript runs and earlier Rust runs share the
 same host; the JSON and human artifacts were recorded as separate runs, not as
-two views of one run. The r3 JavaScript artifacts are dated 2026-12-23; the
-r2 artifacts are dated 2026-12-22.
+two views of one run. The r3 JavaScript artifacts are dated 2026-12-23, the r2
+artifacts 2026-12-22, and the cache r1 artifacts 2026-12-25.
 
 ## 4. Results
 
@@ -232,8 +274,8 @@ and were pinned to CPU 0.
   runs.
 - The scalar table path reports `t = -1.34` and `-0.16`. That is a null result
   for this whole-permutation test, not a safety argument: the table path
-  still indexes memory with secret state, and a cache-eviction or Flush+Reload
-  harness is needed to test the attack it is exposed to.
+  still indexes memory with secret state, and the targeted Flush+Reload test
+  in section 4.7 observes that access directly on one S-box line.
 - The tag comparison stays below `abs(t) = 1.4` in both runs.
 
 ### 4.2 JavaScript public API runs, 2026-12-23 (r3)
@@ -327,8 +369,10 @@ are included for reference.
   is the statistic.
 - The wasm and native tiers include N-API or WebAssembly engine and JIT timing.
   The pure tier includes the complete JavaScript table-free path, wrapper,
-  copying and allocation. The same caveats about engine internals, host load,
-  other CPUs and engines, and absence of a cache or power test remain.
+  copying and allocation. The same caveats about engine internals, host load
+  and other CPUs and engines remain, and there is no power or fault test. The
+  targeted cache test in section 4.7 covers one Rust table line, not these
+  JavaScript tiers.
 
 ### 4.2.1 Historical JavaScript public API runs, 2026-12-22 (r2)
 
@@ -398,8 +442,10 @@ Each cell below is `t` for the human run (A) followed by `t` for the JSON run
   class comparison within a run is the statistic.
 - The wasm and native tiers include N-API or WebAssembly engine and JIT timing.
   The pure tier includes the complete JavaScript table-free path, wrapper,
-  copying and allocation. The same caveats about engine internals, host load,
-  other CPUs and engines, and absence of a cache or power test remain.
+  copying and allocation. The same caveats about engine internals, host load
+  and other CPUs and engines remain, and there is no power or fault test. The
+  targeted cache test in section 4.7 covers one Rust table line, not these
+  JavaScript tiers.
 
 ### 4.2.2 Historical JavaScript public API runs, 2026-12-21 (r1)
 
@@ -531,6 +577,63 @@ reported synthetic-leak `abs(t)` of 279.1 (native), 326.0 (wasm) and 306.7
 (pure), with negative-control `abs(t)` of 1.83, 0.10 and 2.27, and all passed.
 The smoke test is a sensitivity check on the harness, not a security result.
 
+### 4.7 Flush+Reload cache-timing runs, 2026-12-25
+
+Two separate full runs were recorded on 2026-12-25. Run A is the human output
+(`analysis/cache-timing-r1.txt`); run B is the JSON output
+(`analysis/cache-timing-r1.json`). Both used 20,000 samples, 2,000 warm-up
+samples, the default seed and label `flush-reload-r1`, and were pinned to CPU 0
+with `cmd /c start /b /wait /affinity 1`; a PowerShell child started the same
+way reported affinity mask `1`. Both ran on the machine in section 3.4 (Intel
+Core i5-6200U, Windows 10 Pro 19045, rustc 1.100.1).
+
+| Workload | Class 1 touches target line? | Run A mean0 / mean1 (cycles) | Run A `t` | Run B mean0 / mean1 (cycles) | Run B `t` | Verdict |
+|---|---|---:|---:|---:|---:|---|
+| `control-constant` | no (neither class) | 233.6 / 233.2 | 0.44 | 235.438 / 235.316 | 0.130 | `no evidence` |
+| `control-leaky` | yes (synthetic line 2) | 235.5 / 43.1 | **310.50** | 238.444 / 43.471 | **256.913** | **`LEAK`** |
+| `table-round` | yes (secret-indexed S-box line) | 233.8 / 43.7 | **348.92** | 233.585 / 43.826 | **343.338** | **`LEAK`** |
+| `ct-round` | no (table-free) | 238.1 / 239.8 | -1.92 | 247.499 / 247.615 | -0.103 | `no evidence` |
+| `plane-permute` | no (table-free) | 231.7 / 231.0 | 1.47 | 248.957 / 247.636 | 1.178 | `no evidence` |
+
+Class counts were close to balanced (9,940 to 10,060 per class).
+
+- The two controls behave as required. In `control-leaky` class 1 reads line 2
+  and then reloads it in about 43.5 cycles, while class 0 reads only line 0 and
+  misses the target line in about 238 cycles; the difference is detected at
+  `t = 310.50` and `256.913`. In `control-constant` neither class touches the
+  target line and both reload in about 233 to 235 cycles with no evidence of a
+  class difference (`t = 0.44` and `0.130`).
+- `table-round` shows the expected secret-indexed table-line access. Class 0
+  supplies `rc[0]` as the state, so after the round-constant XOR every S-box
+  lookup uses index 0 and only the line containing `SBOX[0]` is touched. Class 1
+  uses `rc[0] XOR random`, so its 128 S-box lookups cover the table and load the
+  line containing `SBOX[128]` in essentially every sample. The reload drops from
+  about 234 cycles on a miss to about 43.7 cycles on a hit, a difference of about
+  81% with `t = 348.92` and `343.338`. This directly observes one cache line's
+  state depending on secret-indexed table access in one table round at 32
+  columns (24-round schedule).
+- `ct-round` runs the same two state classes through the scalar table-free
+  `apply_round_ct`, and `plane-permute` runs fixed versus random bytes through
+  `bitslice::permute_planes` at 32 columns / 24 rounds. Neither touches the
+  S-box table, and neither shows evidence of a class difference in reload cycles
+  for this line (`t = -1.92` and `1.47` for `ct-round`; `-0.103` and `1.178` for
+  `plane-permute`). Absolute means differ between the runs by up to about 10
+  cycles for these workloads, which is shared-host drift; the within-run class
+  comparison is the statistic.
+- The `table-round` result is an expected confirmation of the documented
+  table-path cache risk, not a new break and not a key-recovery demonstration.
+  The two classes were deliberately constructed to make the target line unused
+  in one class and used almost always in the other, and the test does not recover
+  any S-box index, key or output. It shows that the table path's secret-indexed
+  access is observable in this cache state on this CPU.
+- The null results for `ct-round` and `plane-permute` cover one 64-byte line, one
+  round or one 32-column permutation, one CPU and this sample size. They do not
+  show that table-free paths avoid every cache line (other S-box lines, stack,
+  scratch or round-constant lines were not targeted) and they say nothing about
+  other widths, full permutations, branches, speculation, Prime+Probe, other
+  cache attacks, other CPUs, engines or power and fault attacks. They are not a
+  constant-time proof.
+
 ## 5. Source-level properties
 
 The paths exercised by these workloads contain no secret-indexed table loads or
@@ -550,15 +653,22 @@ secret-dependent branches in the table-free code:
   MixColumns code and `shiftRowsPlanes`) uses arithmetic operations and is
   table-free with state-independent control flow.
 - The tag comparison scans the full equal-length tag for both classes.
+- The scalar table round (`apply_round`) indexes `SBOX` with secret state; the
+  targeted test in section 4.7 observes the expected cache-line access for one
+  S-box line. The table-free scalar round (`apply_round_ct`) and plane
+  permutation (`permute_planes`) do not reference the S-box table.
 
 This is an argument about source structure, not a proof about generated code
-or hardware. It does not cover cache behaviour, power, electromagnetic effects,
-faults, speculative execution, compiler transformations or the WebAssembly
-engine.
+or hardware. It does not cover every cache line or cache attack, power,
+electromagnetic effects, faults, speculative execution, compiler
+transformations or the WebAssembly engine.
 
 Remaining untimed or out-of-scope areas are:
 
-- cache-timing attacks against the table path, and any power or fault attack;
+- other cache lines, the full S-box access trace, other widths and full table
+  permutations, cache attacks beyond Flush+Reload (including Prime+Probe),
+  cache behaviour of the JavaScript and WebAssembly tiers, and any power or
+  fault attack;
 - other CPUs, operating systems, Node versions, V8 engines and WebAssembly
   engines, and CPUs without AES-NI;
 - public API modes and inputs beyond those listed in section 3.2
@@ -591,6 +701,18 @@ The useful statement is narrow:
 > human `open-fail-1024` cell (`t = -4.76`) did not reproduce in its JSON run
 > (`1.25`) or a 60,000-sample targeted repeat (`-1.88`); r3 repeated
 > `open-fail-1024` on all tiers with no evidence.
+
+A second targeted statement is also narrow:
+
+> On the same machine and CPU 0, a Flush+Reload test of the 64-byte line
+> containing `SBOX[128]` detected the synthetic leak and observed the expected
+> secret-indexed table-line access in `table-round` at 32 columns (`t = 348.92`
+> and `343.338`), while `ct-round` and `plane-permute` showed no evidence on
+> that line (`|t| <= 1.92`).
+
+That cache result confirms the table path exposes a secret-dependent cache
+state on one line. It is not key recovery, not a full cache audit and not a
+constant-time proof.
 
 That does not establish constant-time execution. Reasons include:
 
@@ -629,10 +751,17 @@ That does not establish constant-time execution. Reasons include:
   borderline t-value is expected from noise as well as from a real small
   effect, so neither a single passing run nor a single borderline run settles
   the question.
-- **The table path needs a different instrument.** A cache attack depends on
-  eviction sets and access patterns, not only on whether the whole permutation
-  is faster for one class. The null result on `permute-table` must not be read
-  as "the table path is fine".
+- **The table path's cache leak is now observed on one line, not cleared.** A
+  cache attack depends on eviction sets and access patterns, not only on
+  whether the whole permutation is faster for one class. The section 4.7 test
+  confirms the expected secret-indexed S-box line access, so the null result on
+  `permute-table` must not be read as "the table path is fine". The cache test
+  itself covers one 64-byte line, one round and one width.
+- **The cache test is a targeted screen.** It compares deliberately chosen
+  states (all-zero S-box indices versus random) on one 64-byte line at 32
+  columns, one CPU and 20,000 samples. It does not measure full access traces,
+  key recovery, other table lines or widths, whole table permutations,
+  Prime+Probe, branch prediction or other microarchitectures.
 - **The compiler and engine are part of the measurement.** Inlining,
   vectorisation and runtime dispatch changed the cost by more than an order of
   magnitude in earlier work. A different compiler version, Node version or CPU
@@ -645,8 +774,14 @@ That does not establish constant-time execution. Reasons include:
 
 ## 7. Open evidence gaps
 
-- Cache timing against the table path is untested; an eviction or Flush+Reload
-  harness with a positive control on the same CPU would be needed.
+- The targeted Flush+Reload test covers one S-box cache line (`SBOX + 128`),
+  one table round at 32 columns and one 32-column `/256` plane permutation on
+  one CPU, and demonstrates no key recovery. It does not cover other S-box
+  lines, the full access trace, other table-path widths or full table
+  permutations, Prime+Probe or eviction-set attacks, other cache levels,
+  branch prediction, speculation, other CPUs or the JavaScript/WebAssembly
+  tiers. Its table-free null results are for one line at this sample size, not
+  a proof.
 - There is no memory-safety-style constant-time check on the Rust binary, such
   as ctgrind/Valgrind.
 - Results cover one machine and one compiler/engine set per tier. Other
@@ -676,11 +811,18 @@ $ npm run timing:js -- --samples 20000 --warmup 5000 --label native-r3
 $ XHA24_NO_NATIVE=1 npm run timing:js -- --samples 20000 --warmup 5000 --label wasm-r3
 $ XHA24_NO_ACCEL=1 npm run timing:js -- --samples 20000 --warmup 5000 --label pure-r3
 $ XHA24_NO_NATIVE=1 npm run timing:js -- --samples 60000 --warmup 10000 --only open-fail-1024 --label wasm-open-fail-1024-r2 --json
+$ npm run timing:cache:smoke
+$ npm run timing:cache -- --samples 20000 --warmup 2000 --label flush-reload-r1
+$ npm run timing:cache -- --samples 20000 --warmup 2000 --json --label flush-reload-r1
+$ cmd /c "start /b /wait /affinity 1 rust\target\release\xha24-cache-timing.exe --samples 20000 --warmup 2000 --label flush-reload-r1"
 ```
 
 The r3 commands were each run once for human output and once with `--json`,
 producing the six `r3` artifacts below. The targeted `wasm-open-fail-1024-r2`
-repeat was the r2 follow-up.
+repeat was the r2 follow-up. The cache commands were run on 2026-12-25 through
+the affinity wrapper, once for human output (`analysis/cache-timing-r1.txt`)
+and once with `--json` (`analysis/cache-timing-r1.json`); the recorded artifacts
+were normalized to LF UTF-8 without BOM.
 
 On Windows PowerShell 5.1, setting `XHA24_NO_NATIVE=1` or `XHA24_NO_ACCEL=1`
 before the command selects the tier; redirecting output with `>` writes
@@ -689,6 +831,8 @@ Pin the process to one CPU for Rust runs and record the affinity in the notes.
 
 Raw artifacts from the runs above are repository-only:
 
+- `analysis/cache-timing-r1.txt`: Flush+Reload cache-timing human output, run A (2026-12-25).
+- `analysis/cache-timing-r1.json`: Flush+Reload cache-timing JSON output, run B (2026-12-25).
 - `analysis/timing-r4.txt`: Rust human output, all-width run A (2026-12-21).
 - `analysis/timing-r4.json`: Rust JSON output, all-width run B (2026-12-21).
 - `analysis/timing-js-native-r3.txt`: native-tier human output, 50 workloads (2026-12-23).
@@ -734,11 +878,12 @@ Raw artifacts from the runs above are repository-only:
 - `analysis/bench-rust-r2.json`: the post-plane-integration Rust throughput run.
 - `analysis/bitslice-r2.json`: the S-box and plane-permutation microbenchmark.
 
-The timing harness is not a per-push CI gate. Timing measurements are noisy and
-a failing threshold on a shared runner would be a false alarm; run the smoke
-test manually or on a dedicated machine when the implementation changes. CI
-runs the deterministic consistency checks (`npm run spec:check`,
-`npm run conformance`, `npm run spec:bundle:check`), not the timing harness.
+The timing harnesses are not per-push CI gates. Timing and cache measurements
+are noisy and a failing threshold on a shared runner would be a false alarm; run
+the smoke tests manually or on a dedicated machine when the implementation
+changes. CI runs the deterministic consistency checks (`npm run spec:check`,
+`npm run conformance`, `npm run spec:bundle:check`), not the timing or cache
+harnesses.
 
 ## 9. Zeroization and scratch cleanup
 

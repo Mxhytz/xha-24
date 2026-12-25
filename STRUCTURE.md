@@ -102,13 +102,14 @@ has its own tests (`npm run research`) and does not run in `npm test` or
 | `timing-r*.txt`, `timing-r*.json` | Rust timing runs |
 | `timing-js-*-r1.txt`, `timing-js-*-r1.json`, `timing-js-*-r2.txt`, `timing-js-*-r2.json`, `timing-js-*-r3.txt`, `timing-js-*-r3.json` | JavaScript public-API timing runs for the native, WebAssembly and pure tiers (r1 `/256`; r2 23 workloads; r3 50 workloads) |
 | `timing-js-wasm-open-fail-1024-r2.json` | targeted wasm 60,000-sample repeat |
+| `cache-timing-r1.txt`, `cache-timing-r1.json` | targeted x86-64 Flush+Reload cache-timing runs (run A human, run B JSON, 2026-12-25) |
 | `bench-rust-r*.json`, `bench-js-*-r*.json` | Recorded throughput runs |
 | `bench-js-pure-r2.json` | pure-JavaScript throughput after the MixColumns local-load optimisation |
 
 Generated files are evidence. Rerun the script rather than editing them by hand.
-The timing, bitslice and benchmark artifacts are raw output from the binaries in
-`rust/` or, for `timing-js-*`, from `scripts/timing-js.js`; they are records,
-not build inputs.
+The timing, cache, bitslice and benchmark artifacts are raw output from the
+binaries in `rust/` or, for `timing-js-*`, from `scripts/timing-js.js`; they
+are records, not build inputs.
 
 ## `rust/`: second implementation
 
@@ -135,6 +136,7 @@ is implementation hardening, not a constant-time guarantee.
 | `src/bin/bench.rs` | Throughput measurement |
 | `src/bin/aesni-bench.rs` | Rounds sweep, AESENC-only floor and hash fit |
 | `src/bin/timing.rs` | Fixed-versus-random timing harness for all widths and modes with controls |
+| `src/bin/cache-timing.rs` | Targeted x86-64 Flush+Reload cache-timing harness for one S-box line, with controls |
 | `src/bin/bitslice.rs` | S-box and plane-permutation benchmark |
 | `tests/vectors.txt` | Generated vectors for the KAT harness |
 | `Cargo.toml` | Crate manifest |
@@ -250,6 +252,7 @@ a key is never accepted as a positional argument.
 - `analysis/bounds-*.json`, `analysis/witness-*.json`
 - `analysis/cryptanalysis-r1.json`, `analysis/higher-order-*.json`
 - `analysis/bench-*.json`, `analysis/timing-js-*-r2.*`, `analysis/timing-js-*-r3.*`
+- `analysis/timing-r4.*`, `analysis/cache-timing-r1.*`
 - `analysis/spec-bundle-*.json`
 - `rust/target/`, `native/target/`, `wasm/target/`
 - `native/xha24_native.node` after `npm run native:build`
@@ -269,7 +272,7 @@ generated file as a source of truth.
 | Performance measurement | `scripts/` plus `docs/09` |
 | JS native accelerator | `native/` plus `src/native.js`, `scripts/build-native.js`, `tests/native.test.js` |
 | JS WebAssembly accelerator | `wasm/` plus `rust/src/bitslice_wasm.rs`, `.cargo/config.toml`, `src/wasm.js`, `src/native.js`, `scripts/build-wasm.js`, `tests/wasm.test.js` |
-| Side-channel measurement | `rust/src/bin/timing.rs`, `scripts/timing-js.js` plus `docs/17` |
+| Side-channel measurement | `rust/src/bin/timing.rs`, `rust/src/bin/cache-timing.rs`, `scripts/timing-js.js` plus `docs/17` |
 | Conformance candidate or bundle | `scripts/conformance.js`, `scripts/spec-bundle.js`, `tests/conformance.test.js`, `docs/19`, `analysis/spec-bundle-*.json` |
 | Zeroization or scratch cleanup | Rust `wipe`/`sink`, the affected tier, `tests/wipe.test.js` or `tests/wasm.test.js`, and `docs/17` section 9 |
 | Operational policy | `docs/10` or `docs/11` |

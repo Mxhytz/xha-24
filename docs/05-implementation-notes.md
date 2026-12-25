@@ -369,8 +369,13 @@ seeded property tests):
   (`-1.88`). Those measurements are not a constant-time proof, other failure
   positions, arbitrary malformed inputs, validation errors and masked
   implementations are untimed, the JavaScript runs were not affinity-pinned,
-  no cache-timing test has been run, and AES-NI is assumed data-independent.
-  Constant-time execution is not guaranteed.
+  and AES-NI is assumed data-independent. A targeted x86-64 Flush+Reload test
+  of one 64-byte S-box line at `SBOX + 128` observed the expected secret-indexed
+  table-path access in one round at 32 columns (`table-round` `t = 348.92` and
+  `343.338`) and no evidence on that line for table-free `ct-round` and
+  `plane-permute` (`|t| <= 1.92`); it covers one CPU, one line and one round,
+  not key recovery or a full cache audit. Constant-time execution is not
+  guaranteed.
 - Memory safety / fault attacks. This is JavaScript.
 
 ---
@@ -881,17 +886,22 @@ Three caveats:
   whole-message operations. Hash and XOF use the same AES-NI path in Rust and
   the addon, and the table-free plane path in the WebAssembly tier. That removes
   secret-indexed table loads from the source, but there is no masked arithmetic,
-  no proof, and no cache-timing test. Fixed-versus-random timing measurements
-  cover the Rust keyed and direct plane paths at 32, 64 and 128 columns, the
-  `/256-H` profile, the table path and tag comparison, and 50 JavaScript
-  public-API workloads (2 controls and 48 real) on the native, WebAssembly and
-  pure tiers (controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open
-  and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at
-  `/256`, malformed SC version and short frames at `/256` and `/1024`, and
-  `ctEqual`; `docs/17-side-channel.md`); other failure positions, arbitrary
-  malformed inputs and validation errors are untimed, the JavaScript runs were
-  not affinity-pinned, and AES-NI is assumed data-independent rather than
-  proven so. Built-in paths wipe selected secret buffers, failed-open outputs
+  no proof and only a narrow one-line cache screen. Fixed-versus-random timing
+  measurements cover the Rust keyed and direct plane paths at 32, 64 and 128
+  columns, the `/256-H` profile, the table path and tag comparison, and 50
+  JavaScript public-API workloads (2 controls and 48 real) on the native,
+  WebAssembly and pure tiers (controls, `permuteCT`, `seal`, `open`,
+  SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
+  failure screens at `/256`, malformed SC version and short frames at `/256`
+  and `/1024`, and `ctEqual`; `docs/17-side-channel.md`); other failure
+  positions, arbitrary malformed inputs and validation errors are untimed, the
+  JavaScript runs were not affinity-pinned, and AES-NI is assumed
+  data-independent rather than proven so. A targeted x86-64 Flush+Reload test of
+  the 64-byte line at `SBOX + 128` observed the expected table-path line access
+  in one table round at 32 columns (`table-round` `t = 348.92` and `343.338`)
+  and no evidence on that line for table-free `ct-round` and `plane-permute`
+  (`|t| <= 1.92`); it covers one CPU, one line and one round, and is not key
+  recovery or a full cache audit. Built-in paths wipe selected secret buffers, failed-open outputs
   and the used WebAssembly linear-memory scratch region, but these are
   best-effort source-level wipes, not exhaustive erasure; see
   `docs/17-side-channel.md` section 9.
@@ -959,7 +969,12 @@ support weight, not a realisable differential -- the DDT gives the matching
 
 The table path indexes a 256-byte S-box with secret data. That is the main
 implementation-level leak in the reference: cache timing can, in principle,
-recover S-box indices. Two changes reduce it without changing the permutation.
+recover S-box indices. A targeted Flush+Reload test in
+`docs/17-side-channel.md` section 4.7 observes the expected secret-indexed
+cache-line access in one table round at 32 columns on one CPU, while table-free
+`ct-round` and plane permutation do not touch that tested line; it is not key
+recovery or a full cache audit. Two changes reduce the table exposure without
+changing the permutation.
 
 First, `xtime`, `gmul` and the forward `MixColumns` are branchless. The previous
 forward `MixColumns` branched on the high bit of each secret byte.
@@ -1014,8 +1029,9 @@ positive controls and all real workloads in all six r3 runs reported no
 class-dependent timing on the test machine (largest real `abs(t) = 4.08`,
 below the 4.5 screening threshold); the earlier r2 wasm human `open-fail-1024`
 cell (`t = -4.76`) was borderline and did not reproduce in the JSON run (`1.25`)
-or a targeted 60,000-sample repeat (`-1.88`). They are not a cache-timing test,
-other failure positions, arbitrary malformed inputs, validation errors and
+or a targeted 60,000-sample repeat (`-1.88`). They are not a cache-timing test;
+a separate targeted Flush+Reload test covers one S-box line as noted above.
+Other failure positions, arbitrary malformed inputs, validation errors and
 masked implementations are untimed, the JavaScript runs were not
 affinity-pinned, the WebAssembly measurement includes the engine and JIT
 without guaranteeing their constant-time behaviour, and other CPUs and engines

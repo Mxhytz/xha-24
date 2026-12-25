@@ -1,0 +1,74 @@
+{
+  "label": "flush-reload-r1",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "os": "windows",
+  "arch": "x86_64",
+  "metric": "reload_cycles",
+  "target_line_bytes": 64,
+  "samples": 20000,
+  "warmup": 2000,
+  "seed": "0x9e3779b97f4a7c15",
+  "trim_fraction": 0.01,
+  "results": [
+    {
+      "name": "control-constant",
+      "n0": 10017,
+      "n1": 9983,
+      "mean0_cycles": 235.438,
+      "mean1_cycles": 235.316,
+      "sd0_cycles": 66.651,
+      "sd1_cycles": 64.730,
+      "diff_pct": -0.051827,
+      "t": 0.130022,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "control-leaky",
+      "n0": 10009,
+      "n1": 9991,
+      "mean0_cycles": 238.444,
+      "mean1_cycles": 43.471,
+      "sd0_cycles": 75.139,
+      "sd1_cycles": 1.874,
+      "diff_pct": -81.769010,
+      "t": 256.913300,
+      "verdict": "LEAK"
+    },
+    {
+      "name": "table-round",
+      "n0": 9940,
+      "n1": 10060,
+      "mean0_cycles": 233.585,
+      "mean1_cycles": 43.826,
+      "sd0_cycles": 54.533,
+      "sd1_cycles": 1.395,
+      "diff_pct": -81.237585,
+      "t": 343.338459,
+      "verdict": "LEAK"
+    },
+    {
+      "name": "ct-round",
+      "n0": 10034,
+      "n1": 9966,
+      "mean0_cycles": 247.499,
+      "mean1_cycles": 247.615,
+      "sd0_cycles": 78.471,
+      "sd1_cycles": 78.594,
+      "diff_pct": 0.046862,
+      "t": -0.103385,
+      "verdict": "no evidence"
+    },
+    {
+      "name": "plane-permute",
+      "n0": 10055,
+      "n1": 9945,
+      "mean0_cycles": 248.957,
+      "mean1_cycles": 247.636,
+      "sd0_cycles": 80.152,
+      "sd1_cycles": 76.809,
+      "diff_pct": -0.530728,
+      "t": 1.178418,
+      "verdict": "no evidence"
+    }
+  ]
+}
