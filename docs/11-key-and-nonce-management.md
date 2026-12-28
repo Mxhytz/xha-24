@@ -68,14 +68,14 @@ between different applications.
 
 ## 4. Nonce policy
 
-The mode determines how strict the nonce rule is.
+Each mode has its own nonce rule.
 
 | Mode | Nonce rule |
 |---|---|
 | `seal` / `open` | Unique per key. Reuse leaks the first rate block of the XOR keystream and breaks confidentiality for that block. |
 | `sivSeal` / `sivOpen` | Reuse is tolerated: it leaks message equality, not plaintext. Still prefer a fresh nonce. |
 | `commitSeal` / `commitOpen` | SIV-style, so reuse leaks equality; the commitment still binds the tuple. |
-| `scSeal` / `scOpen` | Generates a fresh nonce and carries it in the frame. Supply `options.nonce` only for tests and known-answer vectors. |
+| `scSeal` / `scOpen` | Generates a fresh nonce and includes it in the frame. Supply `options.nonce` only for tests and known-answer vectors. |
 
 For the plain AEAD, a 256-bit random nonce has a negligible collision
 probability at any realistic message count, but a counter is simpler to audit if
@@ -98,8 +98,8 @@ least:
 - bind the key identifier into associated data or an outer envelope if several
   keys are live at once.
 
-The API has no key identifier and no versioned key schedule. That is deliberate:
-it keeps the primitive small. The envelope is the caller's job.
+The API does not keep a key identifier or a versioned key schedule, so the
+envelope is the caller's job.
 
 ## 6. Data limits
 
@@ -115,7 +115,7 @@ this repository.
 
 The API does not provide replay protection, a key identifier, a profile
 identifier or an application context in the AEAD, SIV or committing frames.
-`XHA-24-SC` carries a version byte and the nonce, but not the profile or an
+`XHA-24-SC` includes a version byte and the nonce, but not the profile or an
 application identifier.
 
 A deployment must bind the key identifier, profile, application context and a
@@ -124,15 +124,15 @@ envelope, and reject replays at that layer. SIV is deterministic: identical
 key, nonce, associated data and message produce an identical frame, so equality
 and replay are observable even when the plaintext is not.
 
-This is a protocol responsibility, not a property of the permutation or the
-modes. It is also why the API does not claim to be a complete secure channel.
+That responsibility belongs to the protocol, not the permutation or modes.
+The API therefore does not claim to be a complete secure channel.
 
 ## 8. Failure handling
 
 - Verification failure returns `null`; it does not throw and does not return
   partial plaintext.
 - Failed AEAD, SIV, commit and SC opens wipe the recovered plaintext buffer
-  before returning. This is best-effort in JavaScript.
+  before returning. The wipe is best-effort in JavaScript.
 - Do not branch on the reason for a failure in a way that is visible to an
   attacker. The API returns one opaque result.
 - Do not retry a failed open with a modified nonce or tag. Treat it as an
@@ -150,5 +150,5 @@ modes. It is also why the API does not claim to be a complete secure channel.
 - Quantum key distribution or post-quantum key establishment.
 - A certified random number generator.
 
-Those are deployment concerns, and each needs its own review. This document
-exists so the gap is stated rather than hidden behind the API.
+The gaps above are deployment concerns, and each needs its own review. This
+document exists so the gap is stated rather than hidden behind the API.

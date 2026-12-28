@@ -10,7 +10,7 @@ production gap analysis is in
 
 ## 1. Assurance
 
-- No external cryptanalysis and no independent review. This is the largest gap.
+- No external cryptanalysis and no independent review. This gap is the largest.
 - The specification is non-normative. [`18-spec-freeze-candidate.md`](18-spec-freeze-candidate.md)
   pins a candidate and its vectors by hash, and [`19-conformance-candidate.md`](19-conformance-candidate.md)
   adds a manifest check, conformance runner and deterministic bundle, but they
@@ -34,32 +34,34 @@ production gap analysis is in
 
 - No verified constant-time implementation. Fixed-versus-random timing screens
   cover one machine, one input model, 50 JavaScript workloads (2 controls and
-  48 real) and the Rust keyed and plane paths at all widths. A targeted x86-64
-  Flush+Reload screen of one 64-byte S-box line at `SBOX + 128` observed the
-  expected secret-indexed table-line access in one table round at 32 columns
-  (`table-round` `t = 348.92` and `343.338`) and no evidence on that line for
-  table-free `ct-round` and `plane-permute` (`|t| <= 1.92`); it covers one CPU,
-  one line and one round, not key recovery or a full cache audit. Other S-box
-  lines, widths, full permutations, other cache attacks, power, fault, other
-  CPUs and engines, other failure positions, arbitrary malformed inputs,
-  validation errors and masked implementations are untested. One wasm human
-  `open-fail-1024` screen in the earlier r2 run was borderline and did not
-  reproduce.
+  48 real) and the Rust keyed and plane paths at all widths. Targeted x86-64
+  Flush+Reload screens of all four 64-byte S-box cache lines (`SBOX + 0`, `64`,
+  `128`, `192`) at 32, 64 and 128 columns observed the expected secret-indexed
+  table-line access in one table round per width (`table-round*` `|t| = 208.569`
+  to `355.319` across five runs) and no evidence on those lines for table-free
+  `ct-round*`, `ct-permute*` and `plane-permute*` (`|t| <= 3.54`); they cover
+  one CPU and one table alignment, not key recovery, a full table-path cache
+  audit or a constant-time proof. Non-S-box cache lines, a full table-path
+  permutation, the `/256-H` 48-round schedule in the cache harness, other cache
+  attacks, power, fault, other CPUs and engines, other failure positions,
+  arbitrary malformed inputs, validation errors and masked implementations are
+  untested. One wasm human `open-fail-1024` screen in the earlier r2 run was
+  borderline and did not reproduce.
 - Zeroization is best-effort source-level cleanup. There is no exhaustive
   erasure guarantee, no formal memory-hardening tool, and no policy for
   deployment key storage, swap or core dumps.
-- The API rejects non-safe integer output lengths but imposes no arbitrary byte
-  cap. Callers that accept untrusted sizes must bound message, associated-data
-  and output lengths themselves.
+- The API rejects non-safe integer output lengths but doesn't impose an
+  arbitrary byte cap. Callers that accept untrusted sizes must bound message,
+  associated-data and output lengths themselves.
 
 ## 4. Protocol
 
-- The AEAD, SIV and committing frames do not carry a profile identifier, key
+- The AEAD, SIV and committing frames do not include a profile identifier, key
   identifier or application context. Replay protection and context binding are
   deployment responsibilities.
 - SIV is deterministic. It leaks message equality under nonce reuse even when
   the plaintext is not revealed.
-- `XHA-24-SC` carries a version byte and a nonce, but no profile identifier or
+- `XHA-24-SC` includes a version byte and a nonce, but no profile identifier or
   downgrade policy.
 
 ## 5. Decided or closed

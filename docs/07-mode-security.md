@@ -45,14 +45,14 @@ document.
 The construction sets `c = 2n` at every width. That choice has two consequences
 the claim sheet must state separately:
 
-- **Preimage, key, MAC, AEAD confidentiality and integrity** are limited by
-  `c/2`, which equals `n`. This is the nameplate number: 256, 512, 1024.
-- **Collision resistance** is limited by the digest birthday bound `n/2`, which
-  is **128, 256, 512**, half the nameplate.
+- Preimage, key, MAC, AEAD confidentiality and integrity are limited by `c/2`,
+  which equals `n`. The nameplate number is 256, 512, 1024.
+- Collision resistance is limited by the digest birthday bound `n/2`, which is
+  **128, 256, 512**, half the nameplate.
 
-Earlier text claimed "collision ≤ 2²⁵⁶" for `/256`. That is false for a 256-bit
-digest, and no permutation fixes it. A 256-bit collision claim needs a 512-bit
-digest. If collision resistance at the nameplate level is required, the digest
+Earlier text claimed "collision ≤ 2²⁵⁶" for `/256`. The claim is false for a
+256-bit digest, and no permutation fixes it. A 256-bit collision claim needs a
+512-bit digest. If collision resistance at the nameplate level is required, the digest
 length must double; that is a parameter decision, not a bug in the mode.
 
 The rest of this document uses the corrected split.
@@ -89,7 +89,7 @@ exhaustively over lengths and domains.
 **MAC.** `mac(K, M) = sponge(0x03, K ‖ M)` with `|K| = cols` bytes enforced. The
 key is a fixed-length prefix, so `K ‖ M` is injective for a fixed profile. The
 keyed-sponge PRF bound gives advantage `O(q²/2^{c+1})` for `q` permutation calls,
-i.e. security `2^{c/2}`. That equals `2^{|K|}` at every profile, so the key is
+so security is `2^{c/2}`. That equals `2^{|K|}` at every profile, so the key is
 not the weaker side.
 
 **KDF.** `kdf(K, label, n) = sponge(0x06, K ‖ len64(label) ‖ label)`. The 64-bit
@@ -167,9 +167,9 @@ The rate is exposed: it becomes the ciphertext. The capacity is never output. If
 few blocks would recover `K` without touching the capacity. Injecting `K` into
 both halves means state recovery requires the capacity, which is the secret
 half. Finalisation XORs `K` into both halves again before the last `π`, so the
-tag is a function of `K` in a position the attacker cannot cancel. This is the
-Ascon lesson and it is the reason the design has an explicit capacity init
-marker rather than a single key XOR.
+tag is a function of `K` in a position the attacker cannot cancel. The Ascon
+lesson is why the design has an explicit capacity init marker rather than a
+single key XOR.
 
 ### 4.7 Release of unverified plaintext
 
@@ -195,9 +195,10 @@ padding, at the padding position like a public domain byte), and `0x13`
 (finalisation rate). All three values are distinct from every public domain
 byte, so no two functions share an input encoding.
 
-This is checked by construction and by test: `tests/primitives.test.js` pads every
-length in `[0, 3r+2]` for every public domain and for the three internal markers
-`0x11`, `0x12`, `0x13`, and asserts the outputs are pairwise distinct. A test is
+The encoding is checked by construction and by test: `tests/primitives.test.js`
+pads every length in `[0, 3r+2]` for every public domain and for the three
+internal markers `0x11`, `0x12`, `0x13`, and asserts the outputs are pairwise
+distinct. A test is
 not a proof, but the argument above is three lines and the test catches an
 implementation that drifts from it.
 
@@ -213,7 +214,7 @@ implementation that drifts from it.
 keyed independently with the tag as its nonce, then the composition is
 misuse-resistant AE (MRAE). Concretely:
 
-- Reusing `(K, N)` with different messages yields different `T`, hence a
+- Reusing `(K, N)` with different messages produces different `T`, hence a
   different keystream. No two-time pad, only message equality leaks.
 - Reusing `(K, N, M)` reproduces the same output by design.
 - The length prefixes make `N ‖ AD ‖ M` injective, so `(AD="ab", M="c")` and
@@ -236,22 +237,22 @@ Under Hybrid 1 the SIV theorem applies as stated, giving
 
     Adv_MRAE(Hybrid 1) ≤ Adv_PRF(MAC) + Adv_CPA(raw duplex) + collision terms
 
-and adding the two lines yields the bound above. The KDF output is exactly one
-full rate block (`2·cols = rate`), so the sponge squeezes no second block: §3's
-PRF bound applies with no multi-block term,
+and adding the two lines gives the bound above. The KDF output is exactly one
+full rate block (`2·cols = rate`), so the sponge does not squeeze a second block:
+§3's PRF bound applies with no multi-block term,
 
     Adv_PRF(KDF) ≤ O(q_k² / 2^{c+1})
 
 over `q_k` distinct keys. The MAC and CPA terms are the same order (§3, §4.2), so
 the total is `O(q²/2^{c+1})` as before, now as a hybrid rather than an assumption.
 The substitution is not free: it costs one PRF term per distinct key, which is
-the term §3 already carries.
+the term §3 already includes.
 
 **What is not established.**
 
 1. **Tag as nonce.** The encryption's nonce is the tag, which the adversary can
    influence. The SIV theorem covers this because the tag is pseudorandom under
-   `K1`, and the reduction carries that PRF advantage through as the
+   `K1`, and the reduction keeps that PRF advantage as the
    `Adv_PRF(MAC)` term.
 2. **Multi-user.** Not analyzed here. Cross-user tag collisions are a separate
    game.
@@ -346,16 +347,16 @@ v ‖ N ‖ SIV.Seal(K, N, AD, M) ‖ H(0x08, K ‖ v ‖ N ‖ len64(AD) ‖ AD
 
 with `v = 0x01` and `|Kcom| = 2n`. The properties compose rather than interfere:
 
-- **MRAE** comes from §6, applied with the label `XHA-24-SC`. The KDF hybrid and
-  the `Adv_PRF(KDF) + Adv_PRF(MAC) + Adv_CPA` bound carry over unchanged.
-- **Commitment** comes from §7, applied over the `0x08` domain. CMT-1 and CMT-4
+- MRAE comes from §6, applied with the label `XHA-24-SC`. The KDF hybrid and
+  the `Adv_PRF(KDF) + Adv_PRF(MAC) + Adv_CPA` bound apply unchanged.
+- Commitment comes from §7, applied over the `0x08` domain. CMT-1 and CMT-4
   still reduce to `Adv_coll(H)` at `2^n`.
-- **The commitment field does not weaken MRAE.** `Kcom` is a deterministic keyed
+- The commitment field does not weaken MRAE. `Kcom` is a deterministic keyed
   hash of `(K, N, AD, M)`; to anyone without `K` it is pseudorandom under the
-  same sponge assumption, and verification happens after the SIV check. It adds
-  no plaintext-dependent branch before authentication and leaks nothing that the
-  SIV tag does not already bind.
-- **The frame removes a usage error.** The nonce is in the output, so the caller
+  same sponge assumption, and verification happens after the SIV check. It does
+  not add a plaintext-dependent branch before authentication and leaks nothing
+  that the SIV tag does not already bind.
+- The frame removes a usage error. The nonce is in the output, so the caller
   cannot decrypt with the wrong one, and a single version byte rejects frames
   from a future or different profile. The commitment input includes `v`, so a
   version edit also breaks the binding value.
@@ -363,8 +364,8 @@ with `v = 0x01` and `|Kcom| = 2n`. The properties compose rather than interfere:
 Two separate domains keep the profiles apart: the SIV label `XHA-24-SC` versus
 `XHA-24-SIV`, and the commitment domain `0x08` versus `0x07`. An `SC` output is
 therefore not accepted by `sivOpen` or `commitOpen`, and the reverse direction
-fails too. That is a test, not a comment: `tests/modes.test.js` asserts all four
-directions reject.
+fails too. The rejection is tested, not just commented: `tests/modes.test.js`
+asserts all four directions reject.
 
 The cost is real. `M` runs the SIV KDF and MAC, the duplex, and the commitment
 hash, so it is the slowest profile. It is the right default when misuse
@@ -381,7 +382,7 @@ resistance and commitment are required, not when throughput is the goal.
   formats for the same ciphertext allows a downgrade: the attacker strips the
   commitment field and submits the inner AEAD output as a plain `XHA-24-A`
   ciphertext. The two formats are not interchangeable and must be separated by
-  protocol context or by a version byte. This is executable in
+  protocol context or by a version byte. The downgrade is executable in
   `tests/mode-attacks.test.js` and recorded in `08-adversarial.md` §2.
 - Multi-user commitment is not analyzed. A cross-user collision is a separate
   game and would need its own bound.
@@ -410,7 +411,7 @@ the padding guarantees that byte is the real domain byte.
 
 The test in `tests/primitives.test.js` instantiates this over every length in
 `[0, 3r+2]` for every public domain and for the internal markers `0x11`, `0x12`
-and `0x13`, and asserts no two padded outputs collide.
+and `0x13`, and checks that all padded outputs are distinct.
 
 ## 9. Concrete levels
 
@@ -441,7 +442,7 @@ length, and `/256-H` keeps all three.
 
 ## 10. What this document does not do
 
-- It does not prove `π` is ideal. That is the open problem in `06-cryptanalysis.md`.
+- It does not prove `π` is ideal. The ideal-permutation assumption is the open problem in `06-cryptanalysis.md`.
 - It does not reprove the SIV theorem. §6 reduces the key split to independent
   keys with a PRF hybrid and then applies the published result.
 - It does not establish the commitment result in every game formulation; §7.7
@@ -456,10 +457,11 @@ length, and `/256-H` keeps all three.
   WebAssembly tier has no AES-NI path and uses that SIMD128-vectorised plane
   path for whole-message operations. Constant-time execution is not proven;
   fixed-versus-random timing screens exist for the Rust paths and the `/256`
-  JavaScript tiers ([`17-side-channel.md`](17-side-channel.md)), and a separate
-  targeted x86-64 Flush+Reload screen covers one 64-byte S-box line
-  (`table-round` `t = 348.92`/`343.338`; `ct-round` and `plane-permute`
-  `|t| <= 1.92`). None is a proof or a full cache audit. A verified
+  JavaScript tiers ([`17-side-channel.md`](17-side-channel.md)), and separate
+  targeted x86-64 Flush+Reload screens cover all four 64-byte S-box cache lines
+  at 32, 64 and 128 columns (`table-round*` `|t| = 208.569` to `355.319`;
+  table-free `ct-round*`, `ct-permute*` and `plane-permute*` `|t| <= 3.54`).
+  None is a proof or a full table-path cache audit. A verified
   constant-time implementation is a v2 requirement.
 - It does not replace external review.
 
@@ -471,7 +473,7 @@ length, and `/256-H` keeps all three.
 | Duplex has a written security argument | Yes, §4, reduction sketch |
 | SIV misuse-resistance argument written | Yes, §6, key split closed by a PRF hybrid |
 | Commitment reduction written | Yes, §7, CMT-1 and CMT-4 reduce to `Adv_coll(H)` at `2^n` |
-| The XHA-24-SC profile combines SIV and commitment with a framed nonce | Yes, §7.6, both bounds carry over and all cross-profile opens reject |
+| The XHA-24-SC profile combines SIV and commitment with a framed nonce | Yes, §7.6, both bounds still apply and all cross-profile opens reject |
 | Domain separation verified by construction and test | Yes, §5, §8 |
 | RUP behaviour decided and documented | Yes, §4.7, no RUP in the public API |
 

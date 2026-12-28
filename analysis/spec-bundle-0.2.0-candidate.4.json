@@ -5,7 +5,7 @@
   "warning": "experimental, unreviewed, do not protect real data with this",
   "package": {
     "name": "@mxhytz/xha-24",
-    "version": "0.2.0"
+    "version": "0.2.2"
   },
   "manifest": [
     {

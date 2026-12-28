@@ -18,6 +18,51 @@ may change output bytes and therefore every frozen vector.
 
 ### Changed
 
+- Bumped `@mxhytz/xha-24` to `0.2.2` on 2026-12-28 with the four-line
+  cache-timing extension, aligned `SBOX`, r2 evidence artifacts and updated
+  documentation. `src/index.js` reports version `0.2.2`; the non-normative spec
+  bundle was regenerated with the updated
+  package metadata (99,264 bytes, SHA-256
+  `426c71e43a3fbe2a1dbfbd12cd38c8aa2b62738f189debd1ec3c9d7279541ba5`); the
+  pinned candidate inputs and vectors are unchanged. The recorded hash was
+  updated in `README.md`, `STRUCTURE.md`, `analysis/README.md`, `docs/13` and
+  `docs/19`.
+- Extended the x86-64 Flush+Reload cache-timing harness
+  (`rust/src/bin/cache-timing.rs`) on 2026-12-28 to cover all four S-box cache
+  lines with `--line N` (`0..3`, default `2`; baseline line 0, or line 2 when
+  targeting line 0), three width profiles (32/24, 64/48 and 128/96 columns) and
+  14 workloads per run, including full table-free scalar (`ct-permute*`) and
+  plane (`plane-permute*`) permutations, with no crypto-core, output, KAT,
+  profile, round-count or frozen-vector change. Rust `SBOX` is now 64-byte
+  aligned (`AlignedSbox`), changing memory layout only so the 256-byte table
+  occupies exactly four cache lines. Five separate 20,000-sample runs pinned to
+  CPU 0 on 2026-12-28 (`analysis/cache-timing-r2.txt`, `cache-timing-r2.json`,
+  `cache-timing-r2-line0.json`, `cache-timing-r2-line1.json`,
+  `cache-timing-r2-line3.json`) recorded all 15 `table-round*` cells as `LEAK`
+  (`|t| = 208.569` to `355.319`), `control-leaky` `|t|` 190.081 to 262.416,
+  `control-constant` `|t| <= 2.340` and all 45 table-free cells as `no evidence`
+  (`|t| <= 3.54`). This is one CPU and one table alignment; it does not cover a
+  full table-path permutation, non-S-box cache lines, the `/256-H` 48-round
+  schedule in this harness, other cache attacks or other CPUs/engines, and is
+  not key recovery, a full cache audit or a constant-time proof. Updated
+  `docs/17-side-channel.md` (new section 4.8; historical r1 remains section
+  4.7), `docs/13-evidence-ledger.md`, `docs/15-assurance-case.md`,
+  `docs/10-production-readiness.md`, `docs/12-security-comparison.md`,
+  `docs/09-comparison.md`, `docs/08-adversarial.md`,
+  `docs/05-implementation-notes.md`, `docs/07-mode-security.md`,
+  `docs/16-open-issues.md`, `README.md`, `SECURITY.md`, `analysis/README.md`,
+  `STRUCTURE.md`, `rust/README.md`, `native/README.md` and `wasm/README.md`.
+- Published `@mxhytz/xha-24@0.2.1` on 2026-12-26 with the full GitHub-tracked
+  source tree in the npm package: the `files` allowlist now includes the Rust,
+  native, WebAssembly, C++, analysis, research, test and workflow sources while
+  excluding local build artifacts (`target/`, `minisat-build/`, object files,
+  executables, `__pycache__`) and the untracked overview PDF. `src/index.js`
+  now reports version `0.2.1`, and the non-normative spec bundle was regenerated
+  with the updated package metadata (99,264 bytes, SHA-256
+  `46433bde97769f2845564afef4ddc263b447eb822ce2d3578e2630a305a85591`); the
+  pinned candidate inputs and vectors are unchanged. The recorded hash was
+  updated in `README.md`, `STRUCTURE.md`, `analysis/README.md`, `docs/13` and
+  `docs/19`.
 - Added a targeted x86-64 Flush+Reload cache-timing harness
   (`rust/src/bin/cache-timing.rs`, `xha24-cache-timing`, `npm run timing:cache`,
   `npm run timing:cache:smoke`) on 2026-12-25 with no crypto-core, output, KAT,

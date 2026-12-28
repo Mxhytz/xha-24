@@ -37,8 +37,8 @@ permutation. Collision is `min(n/2, c/2)`, preimage is `min(n, c/2)`.
 | XHA-24/1024 | 1024-bit | 512-bit | 1024-bit |
 
 `/512` and `/1024` target collision and preimage levels above AES-256 and
-SHA-256. That is a statement about the design's arithmetic, not about
-assurance. No adversary has been shown to need more than generic work against
+SHA-256. Those targets follow from the design's arithmetic and say nothing about
+assurance. No adversary has been shown to need more generic work against
 any of these primitives, and no independent cryptanalysis of XHA-24 exists.
 
 ## 3. Assurance
@@ -55,8 +55,8 @@ Assurance is the part that cannot be bought with a larger state.
 | Assurance level | High | High | High | Moderate to high | Low |
 
 XHA-24 is a single designer's construction with reproducible evidence. The
-evidence makes the claims checkable. It does not make them independent. This is
-the largest gap and the one that no amount of testing closes.
+evidence makes the claims checkable. It does not make them independent.
+Independent review is the largest gap, and testing does not close it.
 
 ## 4. Mode properties
 
@@ -66,7 +66,7 @@ This is the one axis where XHA-24 has a real design difference.
 |---|---|---|---|
 | Nonce misuse resistance | No | No | SIV-based, leaks equality only |
 | Key commitment | No | No | CMT-1 and CMT-4, reduced to hash collision |
-| Carries the nonce in the frame | No | No | Yes, with a version byte |
+| Includes the nonce in the frame | No | No | Yes, with a version byte |
 | Separate hash, MAC, KDF and AEAD | Separate designs | Separate designs | One permutation, domain separated |
 | Tag length | 128-bit typical | 128-bit | 256 to 1024-bit |
 
@@ -84,7 +84,7 @@ AEAD has a similar first-block leak, which is executed and documented in
   the round function. SHA-256 and SHA-3 have hardware or highly optimised
   constant-time implementations.
 - BLAKE3 is designed for software and has no S-box table, so it avoids the
-  classic cache-timing surface.
+  classic cache-timing risk.
 - XHA-24 keyed modes default to a table-free permutation in both the
   JavaScript reference and the Rust port. On x86-64 CPUs with `aes`, `sse4.1`
   and `avx`, Rust dispatches to AES-NI at every profile width; without those
@@ -95,8 +95,8 @@ AEAD has a similar first-block leak, which is executed and documented in
   or disabled, the optional portable WebAssembly tier runs the same Rust core
   through a SIMD128-vectorised plane-resident path for whole-message
   operations with no AES-NI path, and otherwise pure JavaScript is the
-  fallback. An engine without SIMD128 falls back to pure JavaScript. This is
-  not a verified constant-time implementation: there is no masked arithmetic,
+  fallback. An engine without SIMD128 falls back to pure JavaScript. No XHA-24
+  path is a verified constant-time implementation: there is no masked arithmetic,
   no proof and only a narrow cache screen. Fixed-versus-random timing tests at
   20,000 samples cover the Rust keyed and direct plane paths at 32, 64 and 128
   columns, the `/256-H` profile, the table path and tag comparison, and 50
@@ -105,21 +105,23 @@ AEAD has a similar first-block leak, which is executed and documented in
   SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
   failure screens at `/256`, malformed SC version and short frames at `/256`
   and `/1024`, and `ctEqual`; `docs/17-side-channel.md`). Across the six r3
-  runs no real workload crossed the screening threshold, positive controls
+  runs every real workload stayed below the screening threshold, positive controls
   were detected, and the largest real `abs(t)` was 4.08. In the earlier r2 run
   one wasm human `open-fail-1024` cell was borderline (`t = -4.76`) and did not
   reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
   (`-1.88`). The JavaScript runs were not affinity-pinned, other failure
   positions, arbitrary malformed inputs, validation errors and masked
   implementations are untimed, other engines and CPUs are untested, and the
-  AES-NI path trusts the hardware AES unit to be data-independent. A separate
-  targeted x86-64 Flush+Reload test directly observed the expected
-  secret-indexed S-box cache-line access in the table path for one 64-byte line
-  at 32 columns (`table-round` `t = 348.92` and `343.338`), while table-free
-  `ct-round` and `plane-permute` showed no evidence on that line (`|t| <= 1.92`).
-  It covers one CPU, one line, one round and one width, is not key recovery, a
-  full cache audit or a constant-time proof, and leaves other cache lines,
-  widths, full permutations, Prime+Probe and other CPUs and engines untested.
+  AES-NI path trusts the hardware AES unit to be data-independent. Separate
+  targeted x86-64 Flush+Reload tests directly observed the expected
+  secret-indexed S-box cache-line access in the table path on all four 64-byte
+  S-box cache lines at 32, 64 and 128 columns (`table-round*` `|t| = 208.569` to
+  `355.319` across five runs), while table-free one-round and full scalar/plane
+  permutation workloads showed no evidence on those lines (`|t| <= 3.54`).
+  They cover one CPU and one table alignment, are not key recovery, a full
+  table-path cache audit or a constant-time proof, and leave non-S-box cache
+  lines, a full table-path permutation, the `/256-H` 48-round schedule in this
+  harness, Prime+Probe and other CPUs and engines untested.
   Hash and XOF use the AES-NI path in Rust and the addon, the SIMD128 plane
   path in the WebAssembly tier, and keep the table path in pure JavaScript and
   as Rust's table fallback because their input is public.
@@ -142,8 +144,8 @@ The measured comparison is in `docs/09-comparison.md`. The summary:
 - On this machine, with the optional JS addon or Rust, the `/256` hash runs at
   about 486 to 498 MiB/s and the keyed seal at 421 to 433 MiB/s against
   711 MiB/s for AES-256-GCM, so about 1.5x to 1.7x slower. The wider profiles
-  are about 3x to 13x slower (`docs/09-comparison.md`). That is a statement
-  about the AES unit, which GCM also uses, not a design win. The portable
+  are about 3x to 13x slower (`docs/09-comparison.md`). The speed comes from the
+  AES unit, which GCM also uses, not from a design advantage. The portable
   WebAssembly tier records 51.79 MiB/s hash and 46.92 MiB/s seal at `/256`
   (medians on a 64 KiB message), far below 400 MiB/s; pure JavaScript runs at
   8.70 and 6.12 MiB/s in the 2026-12-22 r2 run and across profiles and
@@ -155,7 +157,7 @@ The measured comparison is in `docs/09-comparison.md`. The summary:
   supported width, with the scalar table-free path only for unsupported widths.
   The WebAssembly tier has no AES-NI path and runs the SIMD128 plane path,
   about 5.4x to 9.2x faster than pure JavaScript and 3.4x to 9.4x slower
-  than the addon. That is the cost of removing secret-indexed table loads from
+  than the addon. The cost comes from removing secret-indexed table loads from
   the source.
   Fixed-versus-random timing tests of the Rust keyed and direct plane paths at
   20,000 samples found no class-dependent timing across 32, 64 and 128 columns,
@@ -165,10 +167,12 @@ The measured comparison is in `docs/09-comparison.md`. The summary:
   `open-fail-1024` screen in the earlier r2 run was borderline (`t = -4.76`)
   and did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample
   repeat (`-1.88`). They are not a constant-time proof, cover one machine and
-  one input model, test cache timing only on one S-box line in a separate
-  targeted test, do not cover other failure positions or arbitrary malformed
-  inputs, leave the JavaScript runs unpinned, and trust AES-NI rather than
-  measuring it (`docs/17-side-channel.md`).
+  one input model, test cache timing at 20,000 samples only on the four S-box
+  cache lines in separate targeted Flush+Reload tests (one table round per width
+  and full table-free permutations, not a full table-path permutation), do not
+  cover other failure positions or arbitrary malformed inputs, leave the
+  JavaScript runs unpinned, and trust AES-NI rather than measuring it
+  (`docs/17-side-channel.md`).
 - BLAKE3 is faster still, and parallel.
 
 XHA-24 has no assurance argument to set against those numbers, and the wider
@@ -224,9 +228,9 @@ records the status of each claim and the scope of each scan.
 - A documented list of what is not established, including a claim-by-claim
   evidence ledger.
 
-## 9. Conclusion
+## 9. Current claim
 
-XHA-24 can compete on **defined bit-level targets** and **mode features**. It
-cannot compete on **assurance**, **standardisation**, **side-channel resistance**
-or **speed**. Saying otherwise would be false, and the tests in this repository
-would not make it true.
+XHA-24 can compete on defined bit-level targets and mode features. It cannot
+compete on assurance, standardisation, side-channel resistance or speed. Saying
+otherwise would be false, and the tests in this repository would not make it
+true.

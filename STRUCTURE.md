@@ -98,11 +98,12 @@ has its own tests (`npm run research`) and does not run in `npm test` or
 | `bounds-*.json`, `witness-*.json` | Generated bound results and trail witnesses |
 | `cryptanalysis-r1.json`, `higher-order-*.json` | Generated scan results |
 | `bitslice-r*.json` | Bitsliced S-box and plane-permutation benchmark spikes |
-| `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
+| `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `426c71e43a3fbe2a1dbfbd12cd38c8aa2b62738f189debd1ec3c9d7279541ba5`) |
 | `timing-r*.txt`, `timing-r*.json` | Rust timing runs |
 | `timing-js-*-r1.txt`, `timing-js-*-r1.json`, `timing-js-*-r2.txt`, `timing-js-*-r2.json`, `timing-js-*-r3.txt`, `timing-js-*-r3.json` | JavaScript public-API timing runs for the native, WebAssembly and pure tiers (r1 `/256`; r2 23 workloads; r3 50 workloads) |
 | `timing-js-wasm-open-fail-1024-r2.json` | targeted wasm 60,000-sample repeat |
-| `cache-timing-r1.txt`, `cache-timing-r1.json` | targeted x86-64 Flush+Reload cache-timing runs (run A human, run B JSON, 2026-12-25) |
+| `cache-timing-r1.txt`, `cache-timing-r1.json` | historical targeted x86-64 Flush+Reload cache-timing runs (one line; run A human, run B JSON, 2026-12-25) |
+| `cache-timing-r2.txt`, `cache-timing-r2.json`, `cache-timing-r2-line0.json`, `cache-timing-r2-line1.json`, `cache-timing-r2-line3.json` | targeted x86-64 Flush+Reload cache-timing runs (all four S-box lines, 14 workloads across three widths; run A human line 2, runs B/C/D/E JSON, 2026-12-28) |
 | `bench-rust-r*.json`, `bench-js-*-r*.json` | Recorded throughput runs |
 | `bench-js-pure-r2.json` | pure-JavaScript throughput after the MixColumns local-load optimisation |
 
@@ -120,12 +121,12 @@ On x86-64 CPUs with `aes`, `sse4.1` and `avx`, every profile width dispatches
 to AES-NI. Without those features, keyed modes fall back to the plane-resident
 bitsliced path at every supported width (32, 64 and 128 columns), which the
 WebAssembly tier also uses (vectorised with SIMD128). Hash and XOF use the same
-all-width AES-NI dispatch and keep the table path as the scalar fallback. This
-is implementation hardening, not a constant-time guarantee.
+all-width AES-NI dispatch and keep the table path as the scalar fallback. The
+dispatch is implementation hardening, not a constant-time guarantee.
 
 | Path | Purpose |
 |---|---|
-| `src/lib.rs` | Profiles and public surface |
+| `src/lib.rs` | Profiles and public API |
 | `src/aesni.rs` | AES-NI permutation for 32, 64 and 128 columns, with runtime feature check |
 | `src/bitslice.rs` | Plane-resident permutation for 32, 64 and 128 columns, keyed/fast dispatch and fallbacks |
 | `src/bitslice_wasm.rs` | SIMD128 plane-resident permutation and `PlaneState` for wasm32 |
@@ -136,7 +137,7 @@ is implementation hardening, not a constant-time guarantee.
 | `src/bin/bench.rs` | Throughput measurement |
 | `src/bin/aesni-bench.rs` | Rounds sweep, AESENC-only floor and hash fit |
 | `src/bin/timing.rs` | Fixed-versus-random timing harness for all widths and modes with controls |
-| `src/bin/cache-timing.rs` | Targeted x86-64 Flush+Reload cache-timing harness for one S-box line, with controls |
+| `src/bin/cache-timing.rs` | Targeted x86-64 Flush+Reload cache-timing harness for all four S-box lines and 32/64/128-column workloads, with controls |
 | `src/bin/bitslice.rs` | S-box and plane-permutation benchmark |
 | `tests/vectors.txt` | Generated vectors for the KAT harness |
 | `Cargo.toml` | Crate manifest |
@@ -252,7 +253,7 @@ a key is never accepted as a positional argument.
 - `analysis/bounds-*.json`, `analysis/witness-*.json`
 - `analysis/cryptanalysis-r1.json`, `analysis/higher-order-*.json`
 - `analysis/bench-*.json`, `analysis/timing-js-*-r2.*`, `analysis/timing-js-*-r3.*`
-- `analysis/timing-r4.*`, `analysis/cache-timing-r1.*`
+- `analysis/timing-r4.*`, `analysis/cache-timing-r1.*`, `analysis/cache-timing-r2.*`, `analysis/cache-timing-r2-line*.json`
 - `analysis/spec-bundle-*.json`
 - `rust/target/`, `native/target/`, `wasm/target/`
 - `native/xha24_native.node` after `npm run native:build`

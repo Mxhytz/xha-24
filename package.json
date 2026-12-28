@@ -1,6 +1,6 @@
 {
   "name": "@mxhytz/xha-24",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "XHA-24: experimental 1024/2048/4096-bit sponge-based hash and AEAD (reference implementation)",
   "main": "src/index.js",
   "types": "index.d.ts",
@@ -16,26 +16,49 @@
     "xha24": "bin/xha24.js"
   },
   "files": [
+    ".cargo/",
+    ".github/",
+    "analysis/*.js",
+    "analysis/*.json",
+    "analysis/*.md",
+    "analysis/*.py",
+    "analysis/*.txt",
+    "analysis/cpls/CMakeLists.txt",
     "analysis/cpls/README.md",
-    "analysis/spec-bundle-0.2.0-candidate.4.json",
+    "analysis/cpls/build.bat",
+    "analysis/cpls/main.cpp",
+    "analysis/cpls/minisat-src/",
     "bin/",
     "docs/",
-    "index.d.ts",
+    "native/Cargo.lock",
+    "native/Cargo.toml",
     "native/README.md",
-    "native/prebuilds/",
+    "native/build.rs",
+    "native/src/",
     "native/xha24_native.node",
-    "rust/tests/vectors.txt",
-    "scripts/conformance.js",
-    "scripts/spec-bundle.js",
-    "tests/kat.json",
-    "wasm/README.md",
-    "wasm/xha24_wasm.wasm",
+    "research/",
+    "rust/Cargo.lock",
+    "rust/Cargo.toml",
+    "rust/README.md",
+    "rust/src/",
+    "rust/tests/",
+    "scripts/",
     "src/",
+    "tests/",
+    "wasm/Cargo.lock",
+    "wasm/Cargo.toml",
+    "wasm/README.md",
+    "wasm/src/",
+    "wasm/xha24_wasm.wasm",
+    "index.d.ts",
     "CHANGELOG.md",
+    "CONTRIBUTING.md",
     "LICENSE",
     "README.md",
     "SECURITY.md",
-    "STRUCTURE.md"
+    "STRUCTURE.md",
+    ".editorconfig",
+    ".gitattributes"
   ],
   "sideEffects": false,
   "scripts": {
@@ -97,6 +120,7 @@
     "url": "git+https://github.com/Mxhytz/xha-24.git"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
   }
 }

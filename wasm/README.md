@@ -55,7 +55,7 @@ The module has no imports and exports linear `memory` plus these raw functions:
 - `xha24_commit_seal(...)`, `xha24_commit_open(...)`
 - `xha24_sc_seal(...)`, `xha24_sc_open(...)`
 
-`src/wasm.js` adapts those exports to the same backend surface as the N-API
+`src/wasm.js` adapts those exports to the same backend interface as the N-API
 addon: `available()`, `permuteInPlace`, `spongeHash`, `seal`, `open`,
 `encryptOnly`, `decryptOnly`, `sivSeal`, `sivOpen`, `commitSeal`, `commitOpen`,
 `scSeal` and `scOpen`. Argument validation stays in JavaScript. `src/wasm.js`
@@ -169,9 +169,9 @@ accelerator; rebuild from source for a different architecture or toolchain.
   software code whose timing depends on the WebAssembly engine, JIT and host
   CPU. The table-free path has no secret-indexed lookup in the source and uses
   fixed-width vector operations, but cache-timing behaviour and JIT code
-  generation are not verified. A targeted x86-64 Flush+Reload cache test covers
-  one Rust S-box line in the Rust harness, not this WebAssembly tier or its
-  engine (`docs/17-side-channel.md` section 4.7). Fixed-versus-random timing
+  generation are not verified. Targeted x86-64 Flush+Reload cache tests cover the four Rust
+  S-box cache lines at 32, 64 and 128 columns in the Rust harness, not this
+  WebAssembly tier or its engine (`docs/17-side-channel.md` section 4.8). Fixed-versus-random timing
   screens cover 50 JavaScript public-API workloads (2 controls and 48 real) in
   the r3 runs on this tier, with no evidence for any real workload and controls
   detected; the earlier `/256` screen (`analysis/timing-js-wasm-r1.*`) also
@@ -183,7 +183,7 @@ accelerator; rebuild from source for a different architecture or toolchain.
   data and plaintexts for the duration of a call. The adapter wipes the used
   scratch region in `finally` on success, failure and thrown errors, the ABI
   zeroes allocations, `xha24_dealloc` wipes before freeing, and failed mode calls
-  wipe the whole output slice. This is best-effort cleanup, not exhaustive
+  wipe the whole output slice. These wipes are best-effort cleanup, not exhaustive
   erasure: WebAssembly engine/JIT internals, registers, allocator metadata and
   copies outside the wiped regions can retain values, and caller-owned inputs
   are not wiped. The module instance also lives for the process lifetime once

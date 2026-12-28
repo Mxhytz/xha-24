@@ -49,8 +49,8 @@ milp_active_sboxes.exe --cols 32 --rounds 5 --target 34 --time-limit 60 --json o
 
 `--target N` asks for a trail with **at most** `N` active S-boxes. It is not an
 equality proof. The result is exact only when the caller already has a proven
-lower bound equal to the witness's actual count. This is the mode
-`analysis/run_bounds.py` uses to test whether the partition floor is attained.
+lower bound equal to the witness's actual count. `analysis/run_bounds.py` uses
+this mode to test whether the partition floor is attained.
 
 Useful options:
 

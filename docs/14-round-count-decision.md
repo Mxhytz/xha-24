@@ -34,9 +34,9 @@ reasoning:
   three-byte position triple, two trials), the profile is 24 rounds, and the
   exact 24-round active-S-box minimum is `f(24) = 180`. None of those facts
   change by rewriting the ratio.
-- Adding rounds would genuinely add margin, but it would also invalidate every
+- Adding rounds would add real margin, but it would also invalidate every
   `/256` digest, tag and sealed vector, break the uniform width rule, and
-  require new trail bounds and fresh benchmarks. That is a real cost for a
+  require new trail bounds and fresh benchmarks. The cost is real for a
   heuristic, and it should be paid only if a trigger below fires.
 - Keeping 24 while claiming 2x would be inaccurate. Keeping 24 and
   saying 1.71x is the decision taken here.
@@ -50,7 +50,7 @@ reasoning:
   modes.
 - `f(24) = 180` at `cols = 32` is exact in the active-S-box model: four 6-round
   windows give the lower bound, and a verified 180-active trail gives the upper
-  bound. This is model-relative evidence, not a differential-probability proof.
+  bound. The evidence is model-relative, not a differential-probability proof.
 - A 26-round trail bound has not been computed. The window table gives a floor
   of `f(7) + f(7) + f(6) + f(6) = 52 + 52 + 45 + 45 = 194`; an upper-bound
   witness would still be needed. A 28-round bound would need a longer window
@@ -69,8 +69,8 @@ reasoning:
 strongest tested frontier. It is no longer the exact 2x option; that would be
 28 rounds. It remains rejected because:
 
-- It breaks the clean `3*cols/4` width rule for one profile, or forces the rule
-  to be restated for every width.
+- It breaks the uniform `3*cols/4` width rule for one profile, or forces the
+  rule to be restated for every width.
 - It invalidates every `/256` KAT and both implementations' cross-check vectors
   for a heuristic, without a new cryptanalytic result.
 - A 26-round trail witness and bound would have to be produced before the
@@ -87,11 +87,12 @@ longer clears 2x.
 
 Reopen if at least one of these happens:
 
-1. **Fired 2026-12-14.** A two-byte or stronger integral/division-property
-   result reaches round 14 or beyond at `cols = 32`, shrinking the absolute
-   margin. The bounded three-byte scan in `docs/06` §4c dies at round 14, so the
-   margin is 10 rounds (1.71x). The trigger is active; the profile remains at 24
-   only because this revision holds the output bytes and vectors frozen.
+1. Trigger 1 fired on 2026-12-14. A two-byte or stronger
+   integral/division-property result reaches round 14 or beyond at `cols = 32`,
+   shrinking the absolute margin. The bounded three-byte scan in `docs/06` §4c
+   dies at round 14, so the margin is 10 rounds (1.71x). The trigger is active;
+   the profile remains at 24 only because this revision holds the output bytes
+   and vectors frozen.
 2. An external reviewer, deployment standard or certification target makes 2x a
    hard acceptance gate.
 3. A 26-round trail bound and witness show that the extra rounds close a

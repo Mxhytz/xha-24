@@ -135,9 +135,9 @@ a different one, and it is tested byte for byte against the scalar reference
 at every width. It is not a constant-time guarantee: AES-NI is assumed to be
 data-independent, which is a hardware assumption. A caller who accepts the
 cache-timing risk can still select the table path with `{ tableFree: false }`;
-the benchmark above does not. A targeted Flush+Reload test confirmed the table
-path's secret-indexed S-box line access in one round on one CPU
-(`docs/17-side-channel.md` section 4.7).
+the benchmark above does not. Targeted Flush+Reload tests confirmed the table
+path's secret-indexed S-box line access in one round on all four S-box lines at
+32, 64 and 128 columns on one CPU (`docs/17-side-channel.md` section 4.8).
 
 For hash and XOF, whose input is public, the bottleneck used to be the S-box
 table. Rust now uses the AES-NI permutation for every profile width, and the
@@ -201,7 +201,7 @@ bitsliced S-box, then a full plane-resident `/256` permutation. The first run
 used the same `a^254` inversion chain as the scalar table-free path and
 bit-by-bit transposes. It reached 202.1 MiB/s for the plane-resident S-box core
 and 20.4 MiB/s for the full S-box with both transposes, against 134.4 MiB/s for
-the scalar table-free S-box. That was a 1.50x core and not enough to justify a
+the scalar table-free S-box. The core speedup was 1.50x, not enough to justify a
 permutation.
 
 The second run removed the avoidable costs:
@@ -251,8 +251,8 @@ generalized to 32, 64 and 128 columns for the fallback and the WebAssembly tier
 KATs and the 256-record differential corpus pass. In the 2026-12-15 bench
 (`analysis/bench-rust-r2.json`) the `/256` keyed permutation ran at 33.8 MiB/s
 against 5.09 MiB/s for the old scalar table-free path, and `seal` ran at
-16.5 MiB/s against 2.63 MiB/s. That was 6.6x and 6.3x, and it is superseded by
-the AES-NI path in §1.5.
+16.5 MiB/s against 2.63 MiB/s. The gains were 6.6x and 6.3x, and the result is
+superseded by the AES-NI path in §1.5.
 
 The plane path was also run through the fixed-versus-random timing harness at
 20,000 samples: `permute-keyed` reported `|t| = 0.46`, the table path
@@ -286,12 +286,17 @@ the `/256` tiers and recorded positive controls from 127.07 to 411.90 and
 largest real `|t| = 2.47` (`analysis/timing-js-*-r1.*`).
 
 A null result is not a constant-time proof. A separate targeted x86-64
-Flush+Reload test of the 64-byte S-box line at `SBOX + 128` observed the
-expected secret-indexed table-line access in one table round at 32 columns
-(`table-round` `t = 348.92` and `343.338`) and no evidence on that line for
-table-free `ct-round` and `plane-permute` (`|t| <= 1.92`); that test covers one
-CPU, one line and one round, not key recovery or a full cache audit
-(`analysis/cache-timing-r1.txt`, `analysis/cache-timing-r1.json`). The
+Flush+Reload test of all four 64-byte S-box cache lines (`SBOX + 0`, `64`, `128`,
+`192`) at 32, 64 and 128 columns observed the expected secret-indexed table-line
+access in one table round per width (`table-round*` `|t| = 208.569` to
+`355.319` across five runs) and no evidence on those lines for table-free
+`ct-round*`, `ct-permute*` and `plane-permute*` (`|t| <= 3.54`; family maxima
+3.54, 2.057 and 2.370). That test covers one CPU and one table alignment, not
+key recovery or a full table-path cache audit (`analysis/cache-timing-r2.txt`,
+`analysis/cache-timing-r2.json`, `analysis/cache-timing-r2-line0.json`,
+`analysis/cache-timing-r2-line1.json`, `analysis/cache-timing-r2-line3.json`;
+historical one-line r1 in `analysis/cache-timing-r1.txt`,
+`analysis/cache-timing-r1.json`). The
 JavaScript public API screen covers 50 workloads but other failure positions,
 arbitrary malformed inputs, validation errors and masked implementations are
 untimed, the JavaScript runs were not affinity-pinned, the WebAssembly
@@ -421,8 +426,8 @@ the table path, whose code did not change, and is a host-load control: it fell
 from 10.4 to 8.70 MiB/s. The pure timing r2 run points the same way, with
 `permute-keyed` at about 9.2 us in JSON (8.9 us in the human pass) against
 11.5 us in the r1 human pass (16.4 us in the noisier r1 JSON run); see
-`docs/17-side-channel.md`. Those are single-run measurements on a shared host,
-not a controlled speed claim.
+`docs/17-side-channel.md`. The values are single-run measurements on a shared
+host, not a controlled speed claim.
 
 The optional addon in `native/` is a thin N-API wrapper around the Rust crate,
 so it runs the same AES-NI core and produces the same bytes. `src/native.js`
@@ -432,7 +437,7 @@ loads `native/xha24_native.node`, or a platform prebuild, unless
 to pure JavaScript rather than silently loading the bundled binary or trying
 the WebAssembly tier. The loader requires the addon's `available()` to report
 AES-NI support. Whole-message operations dispatch to it only when the supplied
-permutation function carries the pristine built-in marker; a custom or
+permutation function has the pristine built-in marker; a custom or
 monkeypatched wrapper, such as the spy in `tests/api.test.js`, falls back to
 the JavaScript orchestration. Argument validation remains in JavaScript.
 
@@ -464,7 +469,7 @@ It does not reach 400 MiB/s for the wider profiles, for `/256-H`, or for SIV,
 which derives keys and authenticates before encrypting. Commit and SC are
 multi-pass composites and are not separately recorded in this run. Being fast
 is not a security upgrade: the addon accelerates the same experimental,
-unreviewed construction and carries the same warning.
+unreviewed construction and has the same warning.
 
 ### 1.6.1 The optional WebAssembly tier (2026-12-18; SIMD128 optimisation and wide layouts 2026-12-20)
 
@@ -522,8 +527,8 @@ format has no AES round instruction, V8 on x64 exposes 16 vector registers
 against a 32-vector `/1024` state and a 16-vector `/512` state plus S-box
 temporaries, and the compiled round loops spill and reload part of the state
 and working set; closing it needs AES instructions or nonportable host
-imports, which this tier does not use. This is a portable software tier, not a
-replacement for native acceleration. The public-API timing screen on this
+imports, which this tier does not use. The WebAssembly tier is portable software,
+not a replacement for native acceleration. The public-API timing screen on this
 engine found no class-dependent timing in the r3 run at 20,000 samples
 (`analysis/timing-js-wasm-r3.*`; earlier r2 `analysis/timing-js-wasm-r2.*`,
 `docs/17-side-channel.md`), covering the controls, `permuteCT`, `seal`, `open`,
@@ -531,8 +536,8 @@ engine found no class-dependent timing in the r3 run at 20,000 samples
 failure screens at `/256`, malformed SC frames at `/256` and `/1024`, and
 `ctEqual`; the one borderline r2 human `open-fail-1024` result did not
 reproduce in its JSON run or targeted repeat, and r3 repeated it with no
-evidence. That is one engine, one input model and fixed input lengths, not a
-constant-time guarantee for WebAssembly or its JIT.
+evidence. The result covers one engine, one input model and fixed input lengths,
+not a constant-time guarantee for WebAssembly or its JIT.
 
 ## 2. Where XHA-24 is not better
 
@@ -540,8 +545,8 @@ constant-time guarantee for WebAssembly or its JIT.
 |---|---|---|
 | Speed | With the native addon, `/256` hash and seal are about 1.5x to 2.2x slower than AES-256-GCM; `/512` to `/1024` are about 3x to 13x slower. The WebAssembly tier is about 3.4x to 9.4x slower than the addon, and the pure-JS fallback is about 21x to 71x slower than the addon | Hardware accelerated or highly optimised |
 | Maturity | Unreviewed, unstandardised | Standardised, decades of analysis |
-| Side channels | Keyed modes in both implementations use a table-free path, and on AES-NI CPUs both use AES-NI at every supported width; without AES-NI Rust uses the plane-resident bitsliced path at every supported width, and the WebAssembly tier uses that SIMD128-vectorised plane path. Fixed-versus-random timing tests at 20,000 samples found no class-dependent timing in the Rust keyed and direct plane paths at 32, 64 and 128 columns, the tag comparison, and 50 JavaScript public-API workloads (2 controls and 48 real) across all four profiles: `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`. The largest real `abs(t)` across the six r3 runs was 4.08; an earlier r2 wasm human `open-fail-1024` run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample targeted repeat (`-1.88`). A targeted x86-64 Flush+Reload screen detected the expected secret-indexed table-line access on one 64-byte S-box line at 32 columns (`table-round` `t = 348.92`/`343.338`) and found no evidence on that line for table-free `ct-round` and `plane-permute` (`|t| <= 1.92`), but other S-box lines, widths, full permutations, cache attacks beyond Flush+Reload and other CPUs/engines are untested; other failure positions, arbitrary malformed inputs and validation errors are untimed, JavaScript runs were not affinity-pinned, execution is not proven constant-time, and AES-NI is assumed data-independent | AES-NI and SHA extensions are constant-time by construction |
-| Ecosystem | No hardware instructions, no TLS integration, no audits | Everywhere |
+| Side channels | Keyed modes in both implementations use a table-free path, and on AES-NI CPUs both use AES-NI at every supported width; without AES-NI Rust uses the plane-resident bitsliced path at every supported width, and the WebAssembly tier uses that SIMD128-vectorised plane path. Fixed-versus-random timing tests at 20,000 samples found no class-dependent timing in the Rust keyed and direct plane paths at 32, 64 and 128 columns, the tag comparison, and 50 JavaScript public-API workloads (2 controls and 48 real) across all four profiles: `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, and `ctEqual`. The largest real `abs(t)` across the six r3 runs was 4.08; an earlier r2 wasm human `open-fail-1024` run was borderline (`t = -4.76`) and did not reproduce in the JSON run (`1.25`) or a 60,000-sample targeted repeat (`-1.88`). Targeted x86-64 Flush+Reload screens detected the expected secret-indexed table-line access on all four 64-byte S-box cache lines at 32, 64 and 128 columns (`table-round*` `|t| = 208.569` to `355.319` across five runs) and found no evidence on those lines for table-free one-round and full scalar/plane permutation workloads (`|t| <= 3.54`), but non-S-box cache lines, a full table-path permutation, the `/256-H` 48-round schedule in this harness, cache attacks beyond Flush+Reload and other CPUs/engines are untested; other failure positions, arbitrary malformed inputs and validation errors are untimed, JavaScript runs were not affinity-pinned, execution is not proven constant-time, and AES-NI is assumed data-independent | AES-NI and SHA extensions are constant-time by construction |
+| Adoption and integration | No hardware instructions, no TLS integration, no audits | Everywhere |
 | Deployment risk | High | Low |
 
 None of these gaps is closed by adding features. They are the cost of a new
@@ -570,22 +575,22 @@ conditional bounds and `06-cryptanalysis.md` for the permutation evidence.
 
 The comparison is:
 
-- **Collision resistance is not better than SHA-256 at `/256`.** Both are 128
+- Collision resistance is not better than SHA-256 at `/256`. Both are 128
   bits. `/512` reaches 256-bit collision, which matches SHA3-512, at a much
   larger state and much lower speed.
-- **Preimage and tag are 256 bits at `/256`.** That is the same preimage level
-  as SHA-256, and a larger tag than AES-GCM's 128 bits. The tag number is only
+- Preimage and tag are 256 bits at `/256`. The preimage level matches SHA-256,
+  and the tag is larger than AES-GCM's 128 bits. The tag number is only
   meaningful if the duplex argument holds.
-- **Wide state is a design property, not a measured advantage.** A 1024-bit
+- Wide state is a design property, not a measured advantage. A 1024-bit
   state gives a 512-bit capacity and a 512-bit rate. It does not give 1024-bit
   security.
-- **Misuse resistance and commitment are real feature differences.** AES-GCM and
+- Misuse resistance and commitment are real feature differences. AES-GCM and
   ChaCha20-Poly1305 are not MRAE and are not key-committing. XHA-24 has profiles
   for both, with the caveats in `07-mode-security.md` §6 and §7.
-- **No key schedule and no length extension** are simplifications, not proofs of
+- No key schedule and no length extension are simplifications, not proofs of
   strength. They remove classes of bugs and attacks; they do not make the
   permutation strong.
-- **Constant-time is still a loss, not a win.** Keyed modes in both the
+- Constant-time is still a loss, not a win. Keyed modes in both the
   JavaScript reference and the Rust port now use a table-free path by default,
   and the table path is opt-in for benchmarking. That removes secret-indexed
   lookups from the source. On AES-NI CPUs, both Rust and the optional JavaScript
@@ -612,11 +617,12 @@ The comparison is:
   machine, one input model and fixed AD/message lengths; the JavaScript runs
   were not affinity-pinned, other failure positions, arbitrary malformed
   inputs, validation errors and masked implementations are untimed, and the
-  only cache test is a targeted x86-64 Flush+Reload screen of one S-box line at
-  32 columns (expected `table-round` leak at `t = 348.92`/`343.338`, no
-  evidence on that line for `ct-round` and `plane-permute`), not a full cache
-  audit. Other platforms, engines and masked implementations remain open before
-  any comparison on side-channel grounds is possible.
+  cache tests are targeted x86-64 Flush+Reload screens of the four S-box cache
+  lines at 32, 64 and 128 columns (expected `table-round*` leaks with `|t|` from
+  208.569 to 355.319, no evidence on those lines for table-free one-round and
+  full scalar/plane permutations with `|t| <= 3.54`), not a full table-path
+  cache audit. Other platforms, engines and masked implementations remain open
+  before any comparison on side-channel grounds is possible.
 
 ## 4. What "better" would have to mean
 

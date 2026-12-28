@@ -75,7 +75,7 @@ a differential bound and does not imply avalanche for all inputs.
 - No timing or cache measurement.
 - No independent review.
 
-The prototype has two lanes, but that does **not** mean twice the security. Each
+The prototype has two lanes, but that does not mean twice the security. Each
 lane still has its own capacity, and the coupling is a linear map between them.
 A security argument would have to show that the coupling does not create a
 new invariant or a cheaper state-recovery path. That argument does not exist.

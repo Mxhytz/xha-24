@@ -12,7 +12,7 @@
 | 1. Contract freeze | Partial | Claims table exists in `03-spec-draft.md` §4. Commitment is defined in §3.8 and argued in `07-mode-security.md` §7. |
 | 2. Permutation core | Partial | MILP model built and validated against AES (1/5/9/25); exact minima for 1-7 rounds on `cols=32`; exact 12- and 24-round values `f(12) = 90` and `f(24) = 180` (partition bound plus verified witnesses, 7.5 active S-boxes per round); floored at 150 active S-boxes *at any width* by the column-reduction lemma. Spot checks added: no fixed-delta rotational-XOR characteristic in 66 candidates, algebraic degree 10 by round 4/5/9 on a 10-bit restriction, a two-byte integral that moves the `cols = 32` frontier from 12 to 13 rounds, and a bounded three-byte integral that moves it to 14. Still missing: boomerang/rectangle, probabilistic RX, full algebraic degree, four-byte and wider-width higher-order integrals, and clustering analysis. |
 | 3. Mode layer | Partial | Duplex, SIV, committing AEAD and padding are implemented. IND-CPA / INT-CTXT / IND-CCA, SIV MRAE and CMT-1/CMT-4 have a reduction sketch in `07-mode-security.md`, conditional on an ideal `π`. |
-| 4. Reference impl. | Done early | `src/` + 239 tests + frozen KATs, four profiles. A second implementation in Rust (`rust/`) cross-checks the same KATs and a randomised 256-record differential corpus. Built before Step 2's gate on purpose: it is a design oracle and an attack surface, not evidence of security. |
+| 4. Reference impl. | Done early | `src/` + 239 tests + frozen KATs, four profiles. A second implementation in Rust (`rust/`) cross-checks the same KATs and a randomised 256-record differential corpus. Built before Step 2's gate on purpose: it is a design oracle and an attack target, not evidence of security. |
 | 5. Adversarial evaluation | Started | Mode-level attacks in `08-adversarial.md`; measured comparison against AES, SHA-2, SHA-3 and ChaCha20 in `09-comparison.md`. Partitioning oracle, multi-user, length extension and external review remain open. |
 
 Building Step 4 early does **not** satisfy its gate, and it does not satisfy
@@ -124,7 +124,7 @@ These are checked at every later gate:
 **Goal:** a 1024-bit, 24-round permutation `π` with *provable* differential/linear lower bounds
 that survive to 24 rounds, and no structural distinguisher at 12.
 
-This is where the research finding bites: **χ is impossible on 1024 bits** (invertible only on
+The research finding bites here: **χ is impossible on 1024 bits** (invertible only on
 odd circles; 1024 is even, not divisible by 3 or 5). So the core is an **SPN**, not Keccak-like.
 
 ### 2.1 Two candidate geometries (decision gate inside Step 2)
@@ -134,7 +134,7 @@ odd circles; 1024 is even, not divisible by 3 or 5). So the core is an **SPN**, 
 - Round: `AddRoundConstant` → `SubBytes` (8-bit S-box) → `ShiftRows` (σ = 0,1,2,3)
   → `MixColumns` (4×4 MDS over GF(2⁸), branch 5).
 - 24 rounds.
-- **Correction (v0.1.0):** the original σ = 0,8,16,24 decomposes the state into
+- Correction (v0.1.0): the original σ = 0,8,16,24 decomposes the state into
   8 independent 128-bit permutations, because every offset is a multiple of 8.
   `npm run connectivity` measures the reach as 16/128 bytes forever. σ = 0,1,2,3
   is connected (reach 128/128). See `05-implementation-notes.md` §1.
@@ -155,11 +155,11 @@ odd circles; 1024 is even, not divisible by 3 or 5). So the core is an **SPN**, 
 - 16×64-bit words, ChaCha-style quarter-round over a 4×4 grid, 24 rounds.
 - Pros: trivially constant-time, fast, no S-box.
 - Cons: no provable wide-trail bound; we would have to claim empirical bounds only, which
-  weakens the entire value proposition. Held in reserve, not the plan of record.
+  undermines the case for the design. Held in reserve, not the plan of record.
 
 ### 2.2 Fix the S-box
 
-Requirements: 8-bit permutation, differential uniformity δ = 4, linearity λ = 32 (i.e. 6 bits
+Requirements: 8-bit permutation, differential uniformity δ = 4, linearity λ = 32 (that is, 6 bits
 of trail weight per active S-box), algebraic degree 7, bitsliceable circuit ≤ ~150 gates,
 no fixed points / no obvious structural weakness.
 
@@ -223,8 +223,9 @@ and provable reductions to the permutation.
 
 ### 3.2 Keyed duplex (AEAD)
 
-- **Double-keyed init:** `state ← π(0 ‖ K ‖ N ‖ domain)` with K injected into the capacity as
-  well as the rate. (Ascon lesson: state recovery must not imply key recovery.)
+- Initialise with the key in both capacity and rate:
+  `state ← π(0 ‖ K ‖ N ‖ domain)`. (Ascon lesson: state recovery must not imply
+  key recovery.)
 - AD absorption → plaintext duplex → **double-keyed finalisation** → squeeze tag.
 - Define the exact duplex step (who XORs, who extracts) unambiguously; this is where most
   homebrew AEADs get the "release of unverified plaintext" bug.
@@ -253,7 +254,7 @@ level is `2^n` = 256/512/1024 bits and matches the nameplate. The SIV tag alone 
 not enough because it does not bind `K`. Full argument: `07-mode-security.md` §7.
 
 `XHA-24-SC` (`src/sc.js`) is the combination: SIV for misuse resistance, the
-`0x08` commitment field for binding, and a frame that carries the version byte and
+`0x08` commitment field for binding, and a frame that includes the version byte and
 the nonce. It keeps the `S` and `C` bounds and is separated from both by label and
 domain byte. It is the profile to use when the mode layer, not raw speed, is the
 requirement; it is also the slowest, because it runs all three passes.
@@ -325,8 +326,8 @@ multi-user remains hand-wavy and is a Step 5 target.
 
 ### 4.4 Constant-time verification
 
-- **dudect** / statistical timing tests on every implementation.
-- **valgrind/ctgrind**-style secret-marking where available.
+- dudect / statistical timing tests on every implementation.
+- valgrind/ctgrind-style secret-marking where available.
 - Manual audit: no secret-dependent branches, no secret-dependent array indices, no
   secret-dependent loop bounds.
 - Verify the bitsliced S-box really has no table lookups in the compiled binary (disassembly check).
@@ -348,8 +349,8 @@ multi-user remains hand-wavy and is a Step 5 target.
 ### Gate 4
 - [ ] Reference + ≥2 optimised implementations agree on all KATs.
 - [ ] Constant-time tests pass (no measurable timing dependency on secrets).
-- [ ] Disassembly confirms no S-box tables.
-- [ ] Fuzzing clean for ≥ 10⁹ executions on the decrypt path.
+- [ ] Disassembly confirms the absence of S-box tables.
+- [ ] Fuzzing completes ≥ 10⁹ executions on the decrypt path without a crash.
 - [ ] Test vector file published and versioned.
 - [ ] Benchmarks recorded (cycles/byte, all platforms, all message sizes).
 
@@ -357,7 +358,7 @@ multi-user remains hand-wavy and is a Step 5 target.
 
 ## Step 5: Adversarial evaluation and release
 
-**Goal:** try to break it, publish the attempt, and let others try. This is the step that
+**Goal:** try to break it, publish the attempt, and let others try. This step
 converts "unfalsified" into "evidence."
 
 ### 5.1 Self-cryptanalysis (red team)
@@ -381,7 +382,7 @@ converts "unfalsified" into "evidence."
 - Compare against AES-256-GCM (AES-NI and portable), SHA-256, SHA3-256/512, ChaCha20-Poly1305,
   Ascon, on identical hardware, identical message distributions.
 - Report cycles/byte, throughput, latency for short messages, code size, RAM.
-- **Publish the losses too.** If AES-NI is 20× faster, say so.
+- Report losses as well; if AES-NI is 20× faster, say so.
 
 Result: `scripts/compare-bench.js` and `09-comparison.md`. With the optional
 N-API addon loaded (`JS+native`), `/256` hash is about 1.5x slower than

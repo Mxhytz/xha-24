@@ -19,18 +19,18 @@ request.
 
 ## What a change must include
 
-- **Tests.** New behaviour needs a test that fails before the change. Bug fixes
-  need a regression test. Prefer a deterministic generator over randomness, so a
+- New behaviour needs a test that fails before the change. Bug fixes need a
+  regression test. Prefer a deterministic generator over randomness, so a
   failure can be reproduced from the seed.
-- **Vector updates, deliberately.** If a change alters output, regenerate the
-  KATs with `npm run kat` and the Rust vectors with `npm run rust:kat`, and say
-  in the pull request that the frozen values changed and why.
-- **Documentation.** If the change affects a claim, update the claim table in
-  `README.md` and the relevant document. If it affects a bound or a measurement,
-  give the command that reproduces it.
-- **Both implementations.** The Rust port exists to cross-check the reference.
-  A change to the permutation, sponge or a mode should be reflected there, or
-  the pull request should say why it is not.
+- If a change alters output, regenerate the KATs with `npm run kat` and the Rust
+  vectors with `npm run rust:kat`, and say in the pull request that the frozen
+  values changed and why.
+- If the change affects a claim, update the claim table in `README.md` and the
+  relevant document. If it affects a bound or a measurement, give the command
+  that reproduces it.
+- The Rust port exists to cross-check the reference. A change to the
+  permutation, sponge or a mode should be reflected there, or the pull request
+  should explain why it omits that change.
 
 ## Style
 

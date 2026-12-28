@@ -3,12 +3,12 @@
 /**
  * Check the *packed* artifact, not the working tree.
  *
- * `npm run check` verifies links in the repository, where `analysis/`,
- * `research/`, `rust/`, `native/` and `wasm/` exist. The npm package publishes
- * `docs/` and the accelerator docs and binaries but not those directories, so a
- * link can pass locally and break for every consumer of the package. This
- * script asks npm for the real file list and resolves every relative Markdown
- * link in the packed files against it.
+ * `npm run check` verifies links in the repository, where every tracked file
+ * exists. The npm package ships the tracked source tree and docs but omits
+ * local build artifacts and `.gitignore` files, so a link can pass locally and
+ * break for every consumer of the package. This script asks npm for the real
+ * file list and resolves every relative Markdown link in the packed files
+ * against it.
  */
 
 const { execSync } = require('node:child_process');

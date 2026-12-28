@@ -1,0 +1,29 @@
+XHA-24 Flush+Reload cache timing harness
+samples=20000 warmup=2000 seed=0x9e3779b97f4a7c15 trim=1% os=windows arch=x86_64
+target_line=2 target_offset=128 baseline_offset=0 target_line_bytes=64
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+label=flush-reload-r2
+
+workload                  n0      n1      mean0_cyc      mean1_cyc      diff         t  verdict
+control-constant       10017    9983          232.2          231.2    -0.46%      0.98  no evidence
+control-leaky          10009    9991          247.9           47.2   -80.98%    238.05  LEAK
+table-round             9940   10060          233.3           44.1   -81.09%    352.10  LEAK
+ct-round               10034    9966          241.1          242.6     0.62%     -1.58  no evidence
+ct-permute             10055    9945          244.0          243.5    -0.21%      0.51  no evidence
+plane-permute           9824   10176          244.1          245.2     0.45%     -1.09  no evidence
+table-round-512         9955   10045          236.1           42.6   -81.95%    351.62  LEAK
+ct-round-512            9908   10092          240.1          240.5     0.17%     -0.44  no evidence
+ct-permute-512         10039    9961          249.4          247.8    -0.65%      1.33  no evidence
+plane-permute-512       9992   10008          245.7          246.1     0.19%     -0.42  no evidence
+table-round-1024       10038    9962          235.0           43.7   -81.39%    301.67  LEAK
+ct-round-1024           9973   10027          248.1          244.3    -1.53%      3.54  no evidence
+ct-permute-1024         9973   10027          269.8          268.7    -0.39%      0.64  no evidence
+plane-permute-1024      9957   10043          246.3          249.2     1.14%     -2.37  no evidence
+
+Metric: cycles for one volatile reload of the 64-byte target line
+after the workload. |t| >= 10: class-dependent cache state;
+4.5 <= |t| < 10: suspicious; |t| < 4.5: no evidence at this sample
+size. Means are 1% trimmed. control-leaky must show a difference.
+table-round* is expected to show one; control-constant, ct-round*,
+ct-permute* and plane-permute* are expected not to. A null result is
+not a constant-time proof.

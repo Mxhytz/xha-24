@@ -23,7 +23,7 @@ Two independent results pin this down:
    Adv  ≤  N² / 2^(c+1)
    ```
 
-   So security holds only while `N ≪ 2^(c/2)`. This is a *proof*, not a heuristic.
+   So security holds only while `N ≪ 2^(c/2)`. The bound is a *proof*, not a heuristic.
 
 2. **Tightness.** Lefevre–Mennink (ToSC 2024) state it flatly: the sponge is
    *"tightly indifferentiable from a random oracle up to around 2^(c/2) queries… it cannot
@@ -35,7 +35,7 @@ And for the *single-permutation* case specifically, Chen–Lambooij–Mennink (C
 > 2^(n/2) birthday bound, where n is the state size of the function."*
 
 The 2026 VFB result (ToSC 2026) closes the loop: it *achieves* `b/2` with a single permutation
-invocation, i.e. `b/2` is **achievable and optimal**. There is no gap left to exploit.
+invocation, so `b/2` is **achievable and optimal**. There is no gap left to exploit.
 
 ### Why it is tight (the attack)
 
@@ -67,7 +67,7 @@ permutation call, (b) using more state, or (c) wrong.
 | **C. Double-block-length** | 2 permutations, mixed, DBL paradigm | `2c/3` | 2× calls, mixing layer |
 | **D. Both** | wide **and** multi-permutation | approaches `b` | most expensive |
 
-### Route A: wider state (the clean one)
+### Route A: wider state
 
 If you double the state and keep the same *fraction* as capacity, security doubles. Crucially,
 **rate doubles too**, so cycles/byte stays flat:
@@ -89,11 +89,11 @@ The only thing that grows is **state in registers / area on chip**:
 - 2048 bits = 32 words
 - 4096 bits = 64 words
 
-On a 64-bit CPU, 64 words is nothing. On a microcontroller, it is a lot. That is the entire
+On a 64-bit CPU, 64 words is nothing. On a microcontroller, it is a lot. State size is the entire
 trade.
 
-**This is why "512×2" is the right instinct: doubling the state is nearly free in throughput
-and doubles security exactly.**
+Doubling the state is nearly free in throughput and doubles security exactly,
+which makes "512×2" the right instinct.
 
 ### Route B: sum of permutations
 
@@ -111,7 +111,7 @@ security → s/(s+1) · n
 | 4 | `4n/5` | 4 |
 
 Asymptotically approaches `n`, never exceeds it. **Tight**: matching attacks exist, and they
-break if the permutations or keys are identical. So you need genuinely independent permutations
+break if the permutations or keys are identical. So you need independent permutations
 (different round constants at minimum, ideally different constants *and* domain separation).
 
 For `b = 1024`: `s = 2` → `682` bits. That already beats 512. But see Route A: a plain 2048-bit
@@ -138,8 +138,8 @@ that it is more secure per bit of state.
 
 ### Route D: both
 
-Wide state **and** multi-permutation. Ceiling approaches `b` but never exceeds it. This is the
-"cost is no object" corner and is almost never worth it.
+Wide state **and** multi-permutation. Ceiling approaches `b` but never exceeds it. The combined
+route is the "cost is no object" corner and is almost never worth it.
 
 ---
 
@@ -156,8 +156,8 @@ Wide state **and** multi-permutation. Ceiling approaches `b` but never exceeds i
 security than the primitive's entropy. With one call you get at most `b/2`; with many calls you
 approach `b` but never pass it.
 
-So "1024-bit security" is reachable: it just costs a **4096-bit state**. That is 64 × 64-bit
-words, or 512 bytes of state. Totally implementable. Completely unnecessary.
+So "1024-bit security" is reachable: it just costs a **4096-bit state**. The full state is
+64 × 64-bit words, or 512 bytes. Totally implementable. Completely unnecessary.
 
 ---
 
@@ -211,13 +211,11 @@ Concretely, for the same round function:
 | 2048 | 1/128 | 2× | **1×** | 32 |
 | 4096 | 1/256 | 4× | **1×** | 64 |
 
-So doubling the state:
-- **doubles security**
-- **keeps throughput identical**
-- **doubles register pressure**
+So doubling the state doubles security, keeps throughput identical and doubles
+register pressure.
 
-That is the whole trade. There is no performance penalty for going to 2048. This is the single
-most important fact in this document.
+Register pressure is the whole trade. There is no performance penalty for going to 2048. Flat
+throughput is the single most important fact in this document.
 
 (Real-world caveat: larger state means fewer parallel instances fit in cache/registers, so
 multi-buffer hashing and SIMD batching get harder. But single-stream throughput is flat.)
@@ -276,13 +274,13 @@ it is a width-dependent parameter. See `05-implementation-notes.md` §8 and
 
 ## 7. Summary
 
-**You cannot beat `c/2` with one permutation. That is a theorem, and it is tight.**
+**You cannot beat `c/2` with one permutation. The bound is a theorem, and it is tight.**
 
 But the theorem is about the *ratio*, not the absolute number. Scale the state and the absolute
 number scales with it, at **zero throughput cost**:
 
 - 1024-bit state → 256-bit security
-- **2048-bit state → 512-bit security** ← "512×2", and it is the right call
+- 2048-bit state → 512-bit security ← "512×2", and it is the right call
 - 4096-bit state → 1024-bit security
 
 So the answer to "how do we pass 512?" is: **use 2048 bits of state.** Not a clever mode, not

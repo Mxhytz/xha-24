@@ -6,30 +6,41 @@
 //! that line with `RDTSC`. A cache hit after the workload indicates that the
 //! workload touched the line; a miss indicates that it did not.
 //!
+//! The target is selected with `--line N` (`0..3`, default `2`, which is the
+//! 64-byte S-box line starting at `SBOX + 128`). The baseline line is line 0
+//! unless line 0 is the target, in which case it is line 2.
+//!
 //! Workloads:
-//!   - `control-constant`: both classes read the control table's line 0, then
-//!     reload line 2. The target line should stay uncached for both classes.
-//!   - `control-leaky`: the positive control reads line 0 for class 0 and line
-//!     2 for class 1, then reloads line 2. It fails if the harness cannot tell
-//!     a cached line from an uncached one.
-//!   - `table-round`: one `apply_round` at 32 columns, using the table S-box.
-//!     Class 0 supplies the round constant, so after the constant XOR every
-//!     S-box index is 0 (line 0 only). Class 1 XORs the round constant with
-//!     random bytes, so the 128 lookups cover the whole S-box. The target is
-//!     the S-box cache line containing byte 128, which class 0 never touches
-//!     and class 1 almost certainly does.
-//!   - `ct-round`: the same inputs through the scalar table-free
-//!     `apply_round_ct`. Neither class touches the S-box table.
-//!   - `plane-permute`: the fixed-versus-random `/256` plane permutation.
+//!   - `control-constant`: both classes read the control table's baseline
+//!     line, then reload the target line. The target line should stay
+//!     uncached for both classes.
+//!   - `control-leaky`: the positive control reads the baseline line for class
+//!     0 and the target line for class 1, then reloads the target line. It
+//!     fails if the harness cannot tell a cached line from an uncached one.
+//!   - `table-round`, `table-round-512`, `table-round-1024`: one
+//!     `apply_round` at 32, 64 or 128 columns, using the table S-box. Class 0
+//!     supplies a state that leaves every S-box index on the baseline line.
+//!     Class 1 XORs in random bytes, so its 128, 256 or 512 lookups cover the
+//!     whole S-box. The target line is never touched by class 0 and is almost
+//!     certainly touched by class 1.
+//!   - `ct-round`, `ct-round-512`, `ct-round-1024`: the same one-round inputs
+//!     through the scalar table-free `apply_round_ct` at each width. Neither
+//!     class touches the S-box table.
+//!   - `ct-permute`, `ct-permute-512`, `ct-permute-1024`: the full scalar
+//!     table-free `permute_ct` at 32, 64 or 128 columns (24, 48 or 96 rounds).
 //!     Neither class touches the S-box table.
+//!   - `plane-permute`, `plane-permute-512`, `plane-permute-1024`: the full
+//!     plane-resident bitsliced permutation at 32, 64 or 128 columns. Neither
+//!     class touches the S-box table.
 //!
 //! On an x86-64 host with CLFLUSH and a serialising timestamp read, the
 //! expected signatures are:
-//!   - `control-leaky` and `table-round`: a large class difference in reload
-//!     cycles, because class 1 touches the target line and class 0 does not;
-//!   - `control-constant`, `ct-round` and `plane-permute`: reload cycles with
-//!     no class difference at this sample size, because neither class touches
-//!     the target line.
+//!   - `control-leaky` and the `table-round*` workloads: a large class
+//!     difference in reload cycles, because class 1 touches the target line
+//!     and class 0 does not;
+//!   - `control-constant`, the `ct-round*`, `ct-permute*` and
+//!     `plane-permute*` workloads: reload cycles with no class difference at
+//!     this sample size, because neither class touches the target line.
 //!
 //! Those expectations come from the source and are confirmed or rejected on
 //! one machine. The test does not show how much key material a real
@@ -59,11 +70,15 @@ mod imp {
     use std::ptr::read_volatile;
     use std::process;
 
-    use xha24::permutation::{apply_round, apply_round_ct, round_constants};
+    use xha24::permutation::{
+        apply_round, apply_round_ct, permute_ct, round_constants,
+    };
     use xha24::sbox::SBOX;
 
     const TRIM_FRACTION: f64 = 0.01;
-    const TARGET_OFFSET: usize = 128;
+    const SBOX_LINE_BYTES: usize = 64;
+    const SBOX_LINES: usize = 4;
+    const DEFAULT_TARGET_LINE: usize = 2;
 
     const CONTROL_ITERS: usize = 1;
 
@@ -74,6 +89,7 @@ mod imp {
         json: bool,
         label: String,
         only: Vec<String>,
+        line: usize,
         self_test: bool,
     }
 
@@ -86,8 +102,23 @@ mod imp {
                 json: false,
                 label: String::new(),
                 only: Vec::new(),
+                line: DEFAULT_TARGET_LINE,
                 self_test: false,
             }
+        }
+    }
+
+    #[derive(Clone, Copy)]
+    struct Target {
+        offset: usize,
+        baseline: usize,
+    }
+
+    impl Target {
+        fn from_config(cfg: &Config) -> Self {
+            let offset = cfg.line * SBOX_LINE_BYTES;
+            let baseline = if cfg.line == 0 { 2 * SBOX_LINE_BYTES } else { 0 };
+            Self { offset, baseline }
         }
     }
 
@@ -100,6 +131,7 @@ Usage: xha24-cache-timing [options]
   --warmup N        discarded warm-up samples per workload (default 2000)
   --seed N          class-order seed, decimal or 0x-prefixed u64
                     (default 0x9e3779b97f4a7c15)
+  --line N          S-box cache line to target, 0..3 (default 2 = SBOX+128)
   --label TEXT      machine or run label recorded in the output
   --only LIST       comma-separated workload name substrings
   --json            machine-readable output
@@ -108,11 +140,13 @@ Usage: xha24-cache-timing [options]
   -h, --help        show this help
 
 Workloads: control-constant, control-leaky, table-round, ct-round,
-  plane-permute
+  ct-permute, plane-permute, plus -512 (64 columns) and -1024 (128 columns)
+  variants of table-round, ct-round, ct-permute and plane-permute.
 
 The metric is one volatile reload of the target 64-byte cache line after the
-workload, in CPU timestamp cycles. Trimming and the Welch t-test match the
-timing harnesses. This is a local cache measurement, not a constant-time proof."
+workload, in CPU timestamp cycles. The baseline is line 0 unless line 0 is the
+target, then it is line 2. Trimming and the Welch t-test match the timing
+harnesses. This is a local cache measurement, not a constant-time proof."
     }
 
     impl Config {
@@ -148,6 +182,19 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
                     }
                     "--seed" => {
                         cfg.seed = parse_u64(next_value(&mut args, "--seed")?, "--seed")?;
+                    }
+                    "--line" => {
+                        let line = parse_usize(
+                            next_value(&mut args, "--line")?,
+                            "--line",
+                        )?;
+                        if line >= SBOX_LINES {
+                            return Err(format!(
+                                "--line must be between 0 and {}, got {line}",
+                                SBOX_LINES - 1
+                            ));
+                        }
+                        cfg.line = line;
                     }
                     "--label" => {
                         cfg.label = next_value(&mut args, "--label")?;
@@ -378,12 +425,18 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
     }
 
     struct ControlConstant {
+        baseline: usize,
+        target_offset: usize,
         offset: usize,
     }
 
     impl ControlConstant {
-        fn new() -> Self {
-            Self { offset: 0 }
+        fn new(target: Target) -> Self {
+            Self {
+                baseline: target.baseline,
+                target_offset: target.offset,
+                offset: target.baseline,
+            }
         }
     }
 
@@ -393,11 +446,11 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
         }
 
         fn target(&self) -> *const u8 {
-            unsafe { CONTROL_TABLE.0.as_ptr().add(TARGET_OFFSET) }
+            unsafe { CONTROL_TABLE.0.as_ptr().add(self.target_offset) }
         }
 
         fn prepare(&mut self, _class: bool, _rng: &mut Rng) {
-            self.offset = 0;
+            self.offset = self.baseline;
         }
 
         fn access(&mut self) {
@@ -410,12 +463,18 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
     }
 
     struct ControlLeaky {
+        baseline: usize,
+        target_offset: usize,
         offset: usize,
     }
 
     impl ControlLeaky {
-        fn new() -> Self {
-            Self { offset: 0 }
+        fn new(target: Target) -> Self {
+            Self {
+                baseline: target.baseline,
+                target_offset: target.offset,
+                offset: target.baseline,
+            }
         }
     }
 
@@ -425,11 +484,15 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
         }
 
         fn target(&self) -> *const u8 {
-            unsafe { CONTROL_TABLE.0.as_ptr().add(TARGET_OFFSET) }
+            unsafe { CONTROL_TABLE.0.as_ptr().add(self.target_offset) }
         }
 
         fn prepare(&mut self, class: bool, _rng: &mut Rng) {
-            self.offset = if class { TARGET_OFFSET } else { 0 };
+            self.offset = if class {
+                self.target_offset
+            } else {
+                self.baseline
+            };
         }
 
         fn access(&mut self) {
@@ -441,31 +504,40 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
         }
     }
 
+    fn fixed_state(cols: usize) -> Vec<u8> {
+        (0..4 * cols).map(|i| (i * 37 + 11) as u8).collect()
+    }
+
+    fn random_state(cols: usize) -> Vec<u8> {
+        let mut rng = Rng::new(0xC0FF_EE12_3456_789A);
+        let mut random = vec![0u8; 4 * cols];
+        rng.fill(&mut random);
+        random
+    }
+
     struct TableRound {
+        name: &'static str,
         cols: usize,
         rc: &'static [u8],
+        target_offset: usize,
         state: Vec<u8>,
         fixed: Vec<u8>,
         random: Vec<u8>,
     }
 
     impl TableRound {
-        fn new() -> Self {
-            let cols = 32;
-            let rounds = 24;
+        fn new(name: &'static str, cols: usize, rounds: usize, target: Target) -> Self {
             let rcs = round_constants(rounds, cols);
             let rc = &rcs[0];
-            let fixed = rc.to_vec();
-            let mut state = vec![0u8; 4 * cols];
-            let mut rng = Rng::new(0xC0FF_EE12_3456_789A);
-            let mut random = vec![0u8; 4 * cols];
-            rng.fill(&mut random);
-            let mut rng = Rng::new(0xC0FF_EE12_3456_789A);
-            rng.fill(&mut state);
+            let baseline_byte = target.baseline as u8;
+            let fixed: Vec<u8> = rc.iter().map(|b| *b ^ baseline_byte).collect();
+            let random = random_state(cols);
             Self {
+                name,
                 cols,
                 rc,
-                state,
+                target_offset: target.offset,
+                state: vec![0u8; 4 * cols],
                 fixed,
                 random,
             }
@@ -474,11 +546,11 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
 
     impl CacheWorkload for TableRound {
         fn name(&self) -> &'static str {
-            "table-round"
+            self.name
         }
 
         fn target(&self) -> *const u8 {
-            unsafe { SBOX.as_ptr().add(TARGET_OFFSET) }
+            unsafe { SBOX.as_ptr().add(self.target_offset) }
         }
 
         fn prepare(&mut self, class: bool, _rng: &mut Rng) {
@@ -502,26 +574,27 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
     }
 
     struct CtRound {
+        name: &'static str,
         cols: usize,
         rc: &'static [u8],
+        target_offset: usize,
         state: Vec<u8>,
         fixed: Vec<u8>,
         random: Vec<u8>,
     }
 
     impl CtRound {
-        fn new() -> Self {
-            let cols = 32;
-            let rounds = 24;
+        fn new(name: &'static str, cols: usize, rounds: usize, target: Target) -> Self {
             let rcs = round_constants(rounds, cols);
             let rc = &rcs[0];
-            let fixed = rc.to_vec();
-            let mut rng = Rng::new(0xC0FF_EE12_3456_789A);
-            let mut random = vec![0u8; 4 * cols];
-            rng.fill(&mut random);
+            let baseline_byte = target.baseline as u8;
+            let fixed: Vec<u8> = rc.iter().map(|b| *b ^ baseline_byte).collect();
+            let random = random_state(cols);
             Self {
+                name,
                 cols,
                 rc,
+                target_offset: target.offset,
                 state: vec![0u8; 4 * cols],
                 fixed,
                 random,
@@ -531,11 +604,11 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
 
     impl CacheWorkload for CtRound {
         fn name(&self) -> &'static str {
-            "ct-round"
+            self.name
         }
 
         fn target(&self) -> *const u8 {
-            unsafe { SBOX.as_ptr().add(TARGET_OFFSET) }
+            unsafe { SBOX.as_ptr().add(self.target_offset) }
         }
 
         fn prepare(&mut self, class: bool, _rng: &mut Rng) {
@@ -558,39 +631,88 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
         }
     }
 
-    struct PlanePermute {
+    struct CtPermute {
+        name: &'static str,
         cols: usize,
         rounds: usize,
+        target_offset: usize,
+        state: Vec<u8>,
+        fixed: Vec<u8>,
+        random: Vec<u8>,
+    }
+
+    impl CtPermute {
+        fn new(name: &'static str, cols: usize, rounds: usize, target: Target) -> Self {
+            Self {
+                name,
+                cols,
+                rounds,
+                target_offset: target.offset,
+                state: vec![0u8; 4 * cols],
+                fixed: fixed_state(cols),
+                random: random_state(cols),
+            }
+        }
+    }
+
+    impl CacheWorkload for CtPermute {
+        fn name(&self) -> &'static str {
+            self.name
+        }
+
+        fn target(&self) -> *const u8 {
+            unsafe { SBOX.as_ptr().add(self.target_offset) }
+        }
+
+        fn prepare(&mut self, class: bool, _rng: &mut Rng) {
+            if class {
+                self.state.copy_from_slice(&self.random);
+            } else {
+                self.state.copy_from_slice(&self.fixed);
+            }
+        }
+
+        fn access(&mut self) {
+            permute_ct(&mut self.state, self.cols, self.rounds);
+            let mut acc = 0u8;
+            for &byte in &self.state {
+                acc ^= byte;
+            }
+            black_box(acc);
+        }
+    }
+
+    struct PlanePermute {
+        name: &'static str,
+        cols: usize,
+        rounds: usize,
+        target_offset: usize,
         state: Vec<u8>,
         fixed: Vec<u8>,
         random: Vec<u8>,
     }
 
     impl PlanePermute {
-        fn new() -> Self {
-            let cols = 32;
-            let rounds = 24;
-            let fixed: Vec<u8> = (0..4 * cols).map(|i| (i * 37 + 11) as u8).collect();
-            let mut rng = Rng::new(0xC0FF_EE12_3456_789A);
-            let mut random = vec![0u8; 4 * cols];
-            rng.fill(&mut random);
+        fn new(name: &'static str, cols: usize, rounds: usize, target: Target) -> Self {
             Self {
+                name,
                 cols,
                 rounds,
+                target_offset: target.offset,
                 state: vec![0u8; 4 * cols],
-                fixed,
-                random,
+                fixed: fixed_state(cols),
+                random: random_state(cols),
             }
         }
     }
 
     impl CacheWorkload for PlanePermute {
         fn name(&self) -> &'static str {
-            "plane-permute"
+            self.name
         }
 
         fn target(&self) -> *const u8 {
-            unsafe { SBOX.as_ptr().add(TARGET_OFFSET) }
+            unsafe { SBOX.as_ptr().add(self.target_offset) }
         }
 
         fn prepare(&mut self, class: bool, _rng: &mut Rng) {
@@ -657,6 +779,7 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
     }
 
     fn print_human(cfg: &Config, results: &[(&'static str, Summary)]) {
+        let target = Target::from_config(cfg);
         println!("XHA-24 Flush+Reload cache timing harness");
         println!(
             "samples={} warmup={} seed=0x{:016x} trim={:.0}% os={} arch={}",
@@ -666,6 +789,10 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
             TRIM_FRACTION * 100.0,
             std::env::consts::OS,
             std::env::consts::ARCH
+        );
+        println!(
+            "target_line={} target_offset={} baseline_offset={} target_line_bytes={}",
+            cfg.line, target.offset, target.baseline, SBOX_LINE_BYTES
         );
         println!("rustc={}", rustc_version());
         if !cfg.label.is_empty() {
@@ -687,18 +814,23 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
         println!("after the workload. |t| >= 10: class-dependent cache state;");
         println!("4.5 <= |t| < 10: suspicious; |t| < 4.5: no evidence at this sample");
         println!("size. Means are 1% trimmed. control-leaky must show a difference.");
-        println!("table-round is expected to show one; ct-round and plane-permute");
-        println!("are expected not to. A null result is not a constant-time proof.");
+        println!("table-round* is expected to show one; control-constant, ct-round*,");
+        println!("ct-permute* and plane-permute* are expected not to. A null result is");
+        println!("not a constant-time proof.");
     }
 
     fn print_json(cfg: &Config, results: &[(&'static str, Summary)]) {
+        let target = Target::from_config(cfg);
         println!("{{");
         println!("  \"label\": \"{}\",", json_escape(&cfg.label));
         println!("  \"rustc\": \"{}\",", json_escape(&rustc_version()));
         println!("  \"os\": \"{}\",", std::env::consts::OS);
         println!("  \"arch\": \"{}\",", std::env::consts::ARCH);
         println!("  \"metric\": \"reload_cycles\",");
-        println!("  \"target_line_bytes\": 64,");
+        println!("  \"target_line\": {},", cfg.line);
+        println!("  \"target_offset\": {},", target.offset);
+        println!("  \"baseline_offset\": {},", target.baseline);
+        println!("  \"target_line_bytes\": {},", SBOX_LINE_BYTES);
         println!("  \"samples\": {},", cfg.samples);
         println!("  \"warmup\": {},", cfg.warmup);
         println!("  \"seed\": \"0x{:016x}\",", cfg.seed);
@@ -727,6 +859,25 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
         println!("}}");
     }
 
+    fn build_workloads(target: Target) -> Vec<Box<dyn CacheWorkload>> {
+        vec![
+            Box::new(ControlConstant::new(target)),
+            Box::new(ControlLeaky::new(target)),
+            Box::new(TableRound::new("table-round", 32, 24, target)),
+            Box::new(CtRound::new("ct-round", 32, 24, target)),
+            Box::new(CtPermute::new("ct-permute", 32, 24, target)),
+            Box::new(PlanePermute::new("plane-permute", 32, 24, target)),
+            Box::new(TableRound::new("table-round-512", 64, 48, target)),
+            Box::new(CtRound::new("ct-round-512", 64, 48, target)),
+            Box::new(CtPermute::new("ct-permute-512", 64, 48, target)),
+            Box::new(PlanePermute::new("plane-permute-512", 64, 48, target)),
+            Box::new(TableRound::new("table-round-1024", 128, 96, target)),
+            Box::new(CtRound::new("ct-round-1024", 128, 96, target)),
+            Box::new(CtPermute::new("ct-permute-1024", 128, 96, target)),
+            Box::new(PlanePermute::new("plane-permute-1024", 128, 96, target)),
+        ]
+    }
+
     pub fn run() {
         let cfg = match Config::parse(std::env::args().skip(1)) {
             Ok(cfg) => cfg,
@@ -738,13 +889,8 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
             }
         };
 
-        let mut workloads: Vec<Box<dyn CacheWorkload>> = vec![
-            Box::new(ControlConstant::new()),
-            Box::new(ControlLeaky::new()),
-            Box::new(TableRound::new()),
-            Box::new(CtRound::new()),
-            Box::new(PlanePermute::new()),
-        ];
+        let target = Target::from_config(&cfg);
+        let mut workloads = build_workloads(target);
         workloads.retain(|w| cfg.wants(w.name()));
         if workloads.is_empty() {
             eprintln!("error: no workload matches --only {:?}", cfg.only);
@@ -810,6 +956,125 @@ timing harnesses. This is a local cache measurement, not a constant-time proof."
                 process::exit(1);
             }
             eprintln!("cache timing self-test passed");
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn default_config_targets_line_two() {
+            let cfg = Config::parse(std::iter::empty()).expect("default config");
+            assert_eq!(cfg.line, DEFAULT_TARGET_LINE);
+            let target = Target::from_config(&cfg);
+            assert_eq!(target.offset, 128);
+            assert_eq!(target.baseline, 0);
+        }
+
+        #[test]
+        fn line_offsets_and_baseline() {
+            for (line, offset, baseline) in [
+                (0usize, 0usize, 128usize),
+                (1, 64, 0),
+                (2, 128, 0),
+                (3, 192, 0),
+            ] {
+                let cfg = Config::parse(
+                    ["--line".to_string(), line.to_string()].into_iter(),
+                )
+                .expect("valid line");
+                assert_eq!(cfg.line, line);
+                let target = Target::from_config(&cfg);
+                assert_eq!(target.offset, offset);
+                assert_eq!(target.baseline, baseline);
+            }
+        }
+
+        #[test]
+        fn invalid_line_is_rejected() {
+            let err = match Config::parse(
+                ["--line".to_string(), "4".to_string()].into_iter(),
+            ) {
+                Ok(_) => panic!("line 4 should be rejected"),
+                Err(err) => err,
+            };
+            assert!(err.contains("--line"), "unexpected error: {err}");
+            assert!(Config::parse(
+                ["--line".to_string(), "nope".to_string()].into_iter(),
+            )
+            .is_err());
+        }
+
+        #[test]
+        fn class_zero_state_lands_on_baseline_line() {
+            for line in 0..SBOX_LINES {
+                let cfg = Config::parse(
+                    ["--line".to_string(), line.to_string()].into_iter(),
+                )
+                .expect("valid line");
+                let target = Target::from_config(&cfg);
+                for cols in [32, 64, 128] {
+                    let rounds = match cols {
+                        32 => 24,
+                        64 => 48,
+                        _ => 96,
+                    };
+                    let workload = TableRound::new("table-round", cols, rounds, target);
+                    assert_eq!(workload.fixed.len(), 4 * cols);
+                    for (fixed, rc) in workload.fixed.iter().zip(workload.rc.iter()) {
+                        assert_eq!(
+                            *fixed ^ *rc,
+                            target.baseline as u8,
+                            "line {line}, cols {cols}"
+                        );
+                    }
+                }
+            }
+        }
+
+        #[test]
+        fn workload_set_covers_widths_and_target_line() {
+            let target = Target {
+                offset: 128,
+                baseline: 0,
+            };
+            let workloads = build_workloads(target);
+            let names: Vec<&str> = workloads.iter().map(|w| w.name()).collect();
+            assert_eq!(
+                names,
+                [
+                    "control-constant",
+                    "control-leaky",
+                    "table-round",
+                    "ct-round",
+                    "ct-permute",
+                    "plane-permute",
+                    "table-round-512",
+                    "ct-round-512",
+                    "ct-permute-512",
+                    "plane-permute-512",
+                    "table-round-1024",
+                    "ct-round-1024",
+                    "ct-permute-1024",
+                    "plane-permute-1024",
+                ]
+            );
+            let sbox_base = SBOX.as_ptr() as usize;
+            let control_base = CONTROL_TABLE.0.as_ptr() as usize;
+            for workload in &workloads {
+                let base = if workload.name().starts_with("control-") {
+                    control_base
+                } else {
+                    sbox_base
+                };
+                assert_eq!(
+                    workload.target() as usize,
+                    base + target.offset,
+                    "wrong target for {}",
+                    workload.name()
+                );
+            }
         }
     }
 }

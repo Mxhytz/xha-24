@@ -35,9 +35,9 @@ proof or a standardisation record.
 5. all 48 operation vectors are reproduced by the implementation, including
    open round-trips for AEAD, SIV, commit and SC.
 
-That is 72 vector checks: 24 derived round constants, 4 permutation records and
-44 operation records (the open round-trip is part of each sealed-record check,
-not a separate count). The runner prints a human summary by default, emits JSON
+The runner performs 72 vector checks: 24 derived round constants, 4 permutation
+records and 44 operation records (the open round-trip is part of each
+sealed-record check, not a separate count). The runner prints a human summary by default, emits JSON
 with `--json`, and accepts `--impl PATH` to load another CommonJS module that
 exposes `permute`, `hash`, `xof`, `mac`, `seal`, `open`, `sivSeal`, `sivOpen`,
 `commitSeal`, `commitOpen`, `scSeal` and `scOpen`. Missing methods, malformed
@@ -62,12 +62,12 @@ checks manifest and record-count failure paths.
 - the parsed JSON object from `tests/kat.json`;
 - the full UTF-8 text of `rust/tests/vectors.txt`.
 
-It contains no timestamp, absolute path, host name or other environment-dependent
-field, so two builds from the same working tree are byte-identical. The
+It omits timestamps, absolute paths, host names and other environment-dependent
+fields, so two builds from the same working tree are byte-identical. The
 committed artifact for this candidate is
 [`../analysis/spec-bundle-0.2.0-candidate.4.json`](../analysis/spec-bundle-0.2.0-candidate.4.json),
 99,264 bytes, SHA-256
-`acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`. It is
+`426c71e43a3fbe2a1dbfbd12cd38c8aa2b62738f189debd1ec3c9d7279541ba5`. It is
 included in the npm package so a consumer can verify the pinned inputs without
 regenerating them.
 

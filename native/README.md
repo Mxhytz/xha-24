@@ -13,7 +13,7 @@ produce identical bytes for every profile and operation.
 
 `src/native.js` tries candidates in this order:
 
-1. `XHA24_NATIVE_PATH`, if set. This is an exclusive override: if that path is
+1. `XHA24_NATIVE_PATH`, if set. The override is exclusive: if that path is
    missing, incompatible or not an addon, the loader stays on pure JavaScript
    rather than trying the bundled paths.
 2. `native/xha24_native.node` (the file produced by `npm run native:build`).
@@ -43,7 +43,7 @@ validates arguments before dispatching. The addon arms an `OutputGuard` on that
 freshly allocated backing store and wipes the whole buffer if authentication
 fails, `SliceSink::finish` hits a length panic or `napi_create_typedarray`
 errors; a successful hand-off disarms it. Built-in sink failure paths also wipe
-written bytes. This is best-effort source-level cleanup, not an
+written bytes. These wipes are best-effort source-level cleanup, not an
 exhaustive-erasure guarantee: caller-owned inputs are not wiped and compiler,
 register or engine copies may remain (`docs/17-side-channel.md` section 9).
 Native Rust unit tests cover the guard; `npm test` covers parity and tamper
@@ -81,11 +81,11 @@ another platform.
   caller-owned inputs are not wiped (`docs/17-side-channel.md` section 9).
 - AES-NI is data-independent by design, but that is an assumption about the
   hardware, not a proof of constant-time execution. The addon itself is not
-  cache-tested; a targeted x86-64 Flush+Reload screen of one Rust S-box line
-  (`SBOX + 128`, `table-round` `t = 348.92`/`343.338`, table-free `ct-round`
-  and `plane-permute` `|t| <= 1.92`) does not cover the addon, other cache
-  lines or other CPUs, and there is no guarantee about other CPUs or the JIT
-  path. Fixed-versus-random timing screens of 50 JavaScript public-API
+  cache-tested; targeted x86-64 Flush+Reload screens of the four Rust S-box
+  cache lines (`table-round*` `|t| = 208.569` to `355.319`, table-free
+  `ct-round*`, `ct-permute*` and `plane-permute*` `|t| <= 3.54` across five
+  runs) do not cover the addon, non-S-box cache lines or other CPUs, and there
+  is no guarantee about other CPUs or the JIT path. Fixed-versus-random timing screens of 50 JavaScript public-API
   workloads now cover the native tier along with the WebAssembly and pure tiers
   (`docs/17-side-channel.md`); the earlier `/256` screen
   (`analysis/timing-js-native-r1.*`) also found no class-dependent timing. These

@@ -5,7 +5,7 @@ Everything here answers one question: **how many S-boxes must be active in an
 probability (or linear correlation) is the weight of any single differential or
 linear characteristic.
 
-These are *truncated-trail* bounds. They are not a security proof; see
+These bounds are *truncated-trail* bounds. They are not a security proof; see
 `docs/05-implementation-notes.md` §9.4 for the list of things they do not cover.
 
 ## Install a solver
@@ -53,13 +53,11 @@ python analysis/run_bounds.py --cols 4 --rounds 1-4 --time-limit 300
 Those values are also the width-independent lower bound for every XHA-24 profile
 (see "Column reduction" below).
 
-Two valid symmetry/redundancy reductions are applied:
-
-- **rotation symmetry**: the round function commutes with cyclic column
-  rotation (round constants cancel in a difference), so any trail can be
-  rotated until column 0 is active;
-- **monotonicity**: `f(R) >= f(R-1)`, because the prefix of an `R`-round trail
-  is a valid `(R-1)`-round trail.
+Two valid symmetry/redundancy reductions are applied. Rotation symmetry holds
+because the round function commutes with cyclic column rotation (round
+constants cancel in a difference), so any trail can be rotated until column 0
+is active. Monotonicity is `f(R) >= f(R-1)`, because the prefix of an `R`-round
+trail is a valid `(R-1)`-round trail.
 
 ## Validate before you believe it
 
@@ -133,7 +131,7 @@ optimum. `--no-windows` turns it off, which is the control experiment.
 **The table is per width.** Windows are taken from the same `bounds-cols<N>.json`
 as the instance, because a `cols = 32` trail does not embed into a `cols = 64`
 state: ShiftRows wraps modulo `cols`, so relabelling 32 columns as the first 32
-of 64 lands active bytes in different columns. The `/256` bound therefore says
+of 64 places active bytes in different columns. The `/256` bound therefore says
 nothing about `/512`, and each profile needs its own sweep.
 
 ## Column reduction: a bound that works at every width
@@ -162,11 +160,11 @@ node analysis/reduce_width.js analysis/witness-cols32-r24.json
 # ok: cols=32 (180 active) -> cols=4 (180 active), every branch constraint holds
 ```
 
-This is a check on one trail, not a proof of the lemma, but it is the kind of
+This check covers one trail, not a proof of the lemma, but it is the kind of
 check that would have caught the reduction being wrong in the ShiftRows wrap.
 
 Because the lemma gives a *lower* bound cheaply, the remaining question is
-usually only "is it attained?". That is a feasibility problem:
+usually only "is it attained?". Testing it is a feasibility problem:
 
 ```console
 python analysis/milp_active_sboxes.py --cols 32 --rounds 24 --target 180 \
@@ -176,8 +174,8 @@ python analysis/milp_active_sboxes.py --cols 32 --rounds 24 --target 180 \
 
 A witness at the bound turns `f(24) >= 180` into `f(24) = 180`, and that is what
 happened: the best trail recorded is **180**, equal to the `4 x f(6)` lower
-bound. Note that in `--target` mode "OPTIMAL" is trivial (the objective is
-pinned); the information is that a trail of that size exists. The JSON says so
+bound. In `--target` mode "OPTIMAL" is trivial because the objective is
+pinned; the information is that a trail of that size exists. The JSON says so
 explicitly, `optimal` is `false`, `lower_bound` is `null` and `target_pinned` is
 `true`, so a witness can never be read back as a proof by `proven_lower()` or
 `floor_for()`. The lower bound 180 comes from the certified `f(6) = 45`, not
@@ -201,12 +199,12 @@ The cycle costs exactly the plain 4-round minimum, and doubling the rounds
 exactly doubles the count, so the concatenation composes as intended.
 
 The result at `cols = 32`, 24 rounds, is negative. The period-2 and period-4
-restricted optima are both exactly **240** (the solver proves both), i.e. 10
-active bytes per round, which is *worse* than the best open trail (180). A
+restricted optima are both exactly **240** (the solver proves both), that is,
+10 active bytes per round, which is *worse* than the best open trail (180). A
 period-12 run did not close, but its best incumbent was also 240. A periodic
 engine is a strong constraint and here it costs more than it saves, so
-periodicity is not the route to a cheaper 24-round trail. This is recorded as a
-negative result in `docs/06-cryptanalysis.md`.
+periodicity is not the route to a cheaper 24-round trail. The negative result is
+recorded in `docs/06-cryptanalysis.md`.
 
 ## Verifying a witness independently
 
@@ -273,8 +271,9 @@ cryptanalysis; `docs/15-assurance-case.md` states the scope.
 | `timing-js-native-r3.txt`, `timing-js-native-r3.json` | JavaScript public-API timing runs, 50 workloads, native N-API tier (2026-12-23) |
 | `timing-js-wasm-r3.txt`, `timing-js-wasm-r3.json` | JavaScript public-API timing runs, 50 workloads, WebAssembly tier (2026-12-23) |
 | `timing-js-pure-r3.txt`, `timing-js-pure-r3.json` | JavaScript public-API timing runs, 50 workloads, pure-JavaScript tier (2026-12-23) |
-| `cache-timing-r1.txt`, `cache-timing-r1.json` | targeted x86-64 Flush+Reload cache-timing runs (run A human, run B JSON, 2026-12-25) |
-| `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`) |
+| `cache-timing-r1.txt`, `cache-timing-r1.json` | historical targeted x86-64 Flush+Reload cache-timing runs (one line; run A human, run B JSON, 2026-12-25) |
+| `cache-timing-r2.txt`, `cache-timing-r2.json`, `cache-timing-r2-line0.json`, `cache-timing-r2-line1.json`, `cache-timing-r2-line3.json` | targeted x86-64 Flush+Reload cache-timing runs (all four S-box lines, 14 workloads across three widths; run A human line 2, runs B/C/D/E JSON, 2026-12-28) |
+| `spec-bundle-0.2.0-candidate.4.json` | deterministic specification/vector bundle (99,264 bytes, SHA-256 `426c71e43a3fbe2a1dbfbd12cd38c8aa2b62738f189debd1ec3c9d7279541ba5`) |
 
 ### Benchmark protocol
 
@@ -314,8 +313,8 @@ WebAssembly tier is about 5.4x to 9.2x faster than pure JavaScript across
 profiles and operations, and about 3.4x to 9.4x slower than the native addon.
 The changed `/512` and `/1024` rows are 1.01x to 1.14x their r3 medians; the
 unchanged `/256` and `/256-H` rows moved down 3% to 7% with shared-host load.
-These are single-machine, single-input-model numbers and are not a claim about
-any other CPU.
+The rates are single-machine, single-input-model numbers and are not a claim
+about any other CPU.
 
 ### Timing runs
 
@@ -347,12 +346,12 @@ did not reproduce in the JSON run (`1.25`) or a targeted 60,000-sample repeat
 public API (`permuteCT`, `seal`, `ctEqual`) for the three tiers; separate human
 and JSON runs all reported no class-dependent timing, with positive controls
 from 127.07 to 411.90 and largest real `abs(t) = 2.47`. The JavaScript runs
-were not affinity-pinned. These are screening measurements, not proofs of
-constant time; a separate targeted cache test covers one S-box line as below.
-See `../docs/17-side-channel.md` for the full scope, limits and the earlier
-`timing-r1` through `timing-r3` history.
+were not affinity-pinned. The timing runs are screening measurements, not proofs
+of constant time; a separate targeted cache test covers S-box cache lines as
+below. See `../docs/17-side-channel.md` for the full scope, limits and the
+earlier `timing-r1` through `timing-r3` history.
 
-The cache artifacts `cache-timing-r1.txt` (run A, human) and
+The cache r1 artifacts `cache-timing-r1.txt` (run A, human) and
 `cache-timing-r1.json` (run B, JSON) are separate 20,000-sample runs of
 `xha24-cache-timing` (2,000 warm-up, 1% trimmed Welch t-test) pinned to CPU 0
 on 2026-12-25. They target the 64-byte line containing `SBOX[128]`:
@@ -360,9 +359,24 @@ on 2026-12-25. They target the 64-byte line containing `SBOX[128]`:
 synthetic line access at `310.50`/`256.913`, `table-round` observes the
 expected secret-indexed S-box line access at `348.92`/`343.338`, and table-free
 `ct-round` and `plane-permute` report no evidence on that line
-(`-1.92`/`1.47` and `-0.103`/`1.178`). That is one CPU, one cache line, one
-table round at 32 columns and one 32-column plane permutation; it is not key
-recovery, a full cache audit or a constant-time proof.
+(`-1.92`/`1.47` and `-0.103`/`1.178`). The r1 test covers one CPU, one cache
+line, one table round at 32 columns and one 32-column plane permutation; it is
+not key recovery, a full cache audit or a constant-time proof.
+
+The cache r2 artifacts are five separate 20,000-sample runs pinned to CPU 0 on
+2026-12-28 with the Rust `SBOX` aligned to 64 bytes: `cache-timing-r2.txt`
+(human, line 2), `cache-timing-r2.json` (JSON, line 2) and
+`cache-timing-r2-line0.json`, `cache-timing-r2-line1.json` and
+`cache-timing-r2-line3.json` (JSON, lines 0, 1 and 3). Each run covers 14
+workloads at 32, 64 and 128 columns: two controls, one-round table and
+table-free rounds at each width, and full table-free scalar and plane
+permutations at each width. All 15 `table-round*` cells report `LEAK`
+(`|t| = 208.569` to `355.319`), the controls behave (`control-leaky`
+`190.081` to `262.416`, `control-constant` at most `2.340`), and all 45
+table-free cells report `no evidence` (`|t| <= 3.54`). The r2 test still covers
+one CPU and is not key recovery, a full table-path cache audit, a test of
+non-S-box cache lines or a constant-time proof; see
+`../docs/17-side-channel.md` section 4.8.
 
 Every number quoted in `docs/` should be reproducible from a file in this
 directory: a bound from `bounds-cols<N>.json`, an upper bound from a
@@ -408,7 +422,7 @@ scratch and attacks the structure: rotational/column symmetry, p-periodic
 invariant subspaces, the 256-text integral property, two-byte and bounded
 three-byte higher-order integrals, concrete single-byte differentials, the
 constant schedule, fixed-delta rotational-XOR, algebraic degree on a restricted
-subspace, and a clustering budget. Every structural test carries a positive
+subspace, and a clustering budget. Every structural test includes a positive
 control (constants removed, or the embedded 4-column AES-shaped permutation),
 because a failed distinguisher only means something if the test could have
 succeeded.

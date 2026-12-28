@@ -16,7 +16,7 @@
 σ = (0, 8, 16, 24)
 ```
 
-i.e. row `r` rotated by `r · 32/4 = 8r`. This is the "evenly spread"
+The row offset is `r · 32/4 = 8r`. The pattern is an "evenly spread"
 generalisation of AES's `(0,1,2,3)` diagonal, and it looks natural.
 
 ### Why it is wrong
@@ -57,9 +57,9 @@ Use
 σ = (0, 1, 2, 3)
 ```
 
-for both profiles. This is the direct generalisation of AES's own ShiftRows:
-small consecutive offsets, no common divisor with `cols`, dependency graph
-connected.
+for both profiles. The sequence is the direct generalisation of AES's own
+ShiftRows: small consecutive offsets, no common divisor with `cols`, dependency
+graph connected.
 
 `npm run analyse` now reports (influence = byte positions that can depend on
 one input byte):
@@ -89,8 +89,8 @@ must contain a step coprime to `C` (here: 1).
 
 ### Diffusion margin
 
-`cols=64` reaches full influence only at round 22 of 24. That is a thin margin
-in *diffusion* terms. It does **not** by itself bound the trail weight (active
+`cols=64` reaches full influence only at round 22 of 24. The diffusion margin
+is thin. It does **not** by itself bound the trail weight (active
 S-boxes accumulate every round regardless of support).
 
 ---
@@ -218,7 +218,7 @@ C       = raw-duplex-encrypt(K2, nonce = T, AD, M)
 output  = T ‖ C
 ```
 
-The draft wrote `MAC(K1, N ‖ AD ‖ M)` without lengths. That is ambiguous:
+The draft wrote `MAC(K1, N ‖ AD ‖ M)` without lengths. The input encoding is ambiguous:
 `(AD = "ab", M = "c")` and `(AD = "a", M = "bc")` produce the same byte string
 and therefore the same tag. Since the tag is the synthetic IV, this is a real
 collision in the SIV input encoding. The implementation prefixes AD and M with
@@ -227,9 +227,9 @@ their 64-bit big-endian lengths (`src/siv.js`).
 `T` has length `cols`, which is exactly the nonce length the duplex expects, so
 `T` can be fed straight back in as a nonce with no truncation or padding.
 
-Note that `sivSeal` uses the **raw** duplex (no trailing tag): the synthetic IV
-*is* the authentication tag. `encryptOnly`/`decryptOnly` are exported for this
-purpose and should not be used directly by applications.
+`sivSeal` uses the **raw** duplex (no trailing tag): the synthetic IV *is* the
+authentication tag. `encryptOnly`/`decryptOnly` are exported for this purpose
+and should not be used directly by applications.
 
 ### Not established
 
@@ -291,7 +291,7 @@ seeded property tests):
   select a known round count for its width, including the 48-round high-margin
   variant. MAC output length is validated. `VERSION` matches `package.json`,
   numeric array inputs are validated rather than reduced modulo 256, and the
-  public error classes are distinct and carry their own names. A test intercepts
+  public error classes are distinct and have their own names. A test intercepts
   the permutation module and confirms that keyed modes call the table-free path
   by default while `hash` calls the table path. `tableFree` (and its deprecated
   alias `constantTime`) must be a boolean, and `options` must be an object, so a
@@ -311,9 +311,9 @@ seeded property tests):
   `docs/03-spec-draft.md` rather than ported, and `npm run python:test` checks
   it against all 72 frozen vectors. Writing it exposed two specification
   ambiguities, a hard-coded 24-round loop and a 16-byte round-constant loop,
-  which were corrected in the spec. This is a cross-check of the prose against
-  the vectors, not independent assurance; the same project produced everything
-  and the check does not cover the design's security.
+  which were corrected in the spec. The Python check is a cross-check of the
+  prose against the vectors, not independent assurance; the same project
+  produced everything and the check does not cover the design's security.
 - CLI key handling: `tests/cli.test.js` round-trips through `XHA24_KEY`, a raw
   key file and a hex key file, and confirms that a positional key is rejected
   rather than parsed. API tests reject strings in every key argument.
@@ -369,14 +369,15 @@ seeded property tests):
   (`-1.88`). Those measurements are not a constant-time proof, other failure
   positions, arbitrary malformed inputs, validation errors and masked
   implementations are untimed, the JavaScript runs were not affinity-pinned,
-  and AES-NI is assumed data-independent. A targeted x86-64 Flush+Reload test
-  of one 64-byte S-box line at `SBOX + 128` observed the expected secret-indexed
-  table-path access in one round at 32 columns (`table-round` `t = 348.92` and
-  `343.338`) and no evidence on that line for table-free `ct-round` and
-  `plane-permute` (`|t| <= 1.92`); it covers one CPU, one line and one round,
-  not key recovery or a full cache audit. Constant-time execution is not
-  guaranteed.
-- Memory safety / fault attacks. This is JavaScript.
+  and AES-NI is assumed data-independent. Targeted x86-64 Flush+Reload tests
+  of all four 64-byte S-box cache lines (`SBOX + 0`, `64`, `128`, `192`) at 32,
+  64 and 128 columns observed the expected secret-indexed table-path access in
+  every one-round table cell (`table-round*` `|t| = 208.569` to `355.319` across
+  five runs) and no evidence on those lines for table-free one-round and full
+  scalar/plane permutations (`|t| <= 3.54`); they cover one CPU and one table
+  alignment, not key recovery or a full table-path cache audit. Constant-time
+  execution is not guaranteed.
+- Memory safety / fault attacks. The reference implementation is JavaScript.
 
 ---
 
@@ -433,8 +434,8 @@ influence analysis (exact, position-only) gives:
 | 128 | 4096 bit | 44 | 96 |
 
 At `cols = 128`, 24 rounds reaches 280 of 512 bytes, barely half. The profile
-now uses 96 rounds, which reaches all 512 and passes avalanche. This is a
-width-dependent property of a diagonal ShiftRows; the "spread the offsets
+now uses 96 rounds, which reaches all 512 and passes avalanche. The shortfall at
+24 rounds is a width-dependent property of a diagonal ShiftRows; the "spread the offsets
 evenly" fix (offsets `(0,32,64,96)`) is not available, because it decomposes the
 state into 32 independent blocks (see §1).
 
@@ -482,7 +483,7 @@ be right. The anchor: run it on the AES geometry (`cols = 4`).
 | MILP output | 1 | 5 | 9 | 25 |
 | published AES | 1 | 5 | 9 | 25 |
 
-Exact agreement, including the non-obvious 25 at four rounds. That is what
+Exact agreement, including the non-obvious 25 at four rounds. The match is what
 makes the wider-state numbers credible.
 
 ### 9.2 Where the solver stops
@@ -517,15 +518,15 @@ attain each, so `f(12) = 90` and `f(24) = 180` exactly. The 180 trail is a
 `--target 180` result and supersedes the earlier 240 trail; both exact trails sit
 at 7.5 active S-boxes per round, in an 8/7 alternation.
 
-Note that the incumbent is **not** monotone in the round count (10 rounds gave
-85, 11 rounds gave 82): a longer time limit, not a longer trail, is what
-improves it. That is why incumbents must never be fed forward as floors, see
-§10.
+The incumbent is **not** monotone in the round count (10 rounds gave 85, 11
+rounds gave 82): a longer time limit, not a longer trail, is what improves it.
+The non-monotonicity is why incumbents must never be fed forward as floors,
+see §10.
 
-Interesting detail: the `cols = 32` minima are 25, 34, 45, 52 for 4–7 rounds, so
-the growth is not a fixed multiple of the round count (increments 9, 11, 7).
-More columns give a trail more room to spread before it can fold back, which is
-why the wider state cannot simply be assumed weaker than AES.
+The `cols = 32` minima are 25, 34, 45, 52 for 4–7 rounds, so the growth is not a
+fixed multiple of the round count (increments 9, 11, 7). More columns give a
+trail more room to spread before it can fold back, which is why the wider state
+cannot be assumed weaker than AES.
 
 ### 9.3 The window/partition lemma
 
@@ -553,10 +554,10 @@ Both the 12- and 24-round bounds are attained by verified witnesses
 construction and is not known to be attained (no 48-round `cols = 32` profile is
 deployed; the `/512` profile is 48 rounds at `cols = 64`).
 
-This is not circular: the window values are exact minima of *smaller* instances,
-computed and certified before being used. Adding them to a larger model as
-redundant constraints is pure pruning: it cannot change the optimum, only help
-the solver find it.
+The argument is not circular: the window values are exact minima of *smaller*
+instances, computed and certified before being used. Adding them to a larger
+model as redundant constraints is pure pruning: it cannot change the optimum,
+only help the solver find it.
 
 Tiling with `f(7) = 52` gives `3 × 52 + 9 = 165` and `f(5) = 34` gives
 `4 × 34 + 25 = 161`, so 6-round windows are the best available tiling. The
@@ -569,8 +570,9 @@ attained. Two ways to attack the upper side:
 
 - `--target N`, ask the solver for a trail of exactly `N` active S-boxes. If it
   returns one, `f(R) ≤ N`; combined with a proven `f(R) ≥ N` the value is exact.
-  This is much cheaper than optimisation, because the objective is pinned. The
-  solver still calls the result "OPTIMAL", so the JSON deliberately records
+  A target run is much cheaper than optimisation, because the objective is
+  pinned. The solver still calls the result "OPTIMAL", so the JSON deliberately
+  records
   `optimal: false`, `lower_bound: null`, `target_pinned: true`, otherwise a
   target-pinned trail would look like a proof that the minimum is that value.
 - `--period P`, restrict to trails whose activity pattern repeats every `P`
@@ -602,8 +604,8 @@ differential or linear characteristic. It says nothing about:
 - algebraic attacks and Gröbner-basis complexity;
 - the sponge mode itself: IND-CCA and INT-CTXT still need reductions.
 
-The status is: **the permutation has a measured, non-trivial trail
-bound; the construction has no security proof.**
+The status is: **the permutation has a measured trail bound; the construction
+has no security proof.**
 
 ### 9.5 The bound does not need to be recomputed per width
 
@@ -648,18 +650,19 @@ The second row bounds the AES-width problem: `f_4(24) ≤ 180`, so the
 the reduction happens to lose nothing (180 → 180, and 90 → 90 at 12 rounds),
 which is the direction the lemma allows, never the reverse.
 
-Two consequences worth being precise about:
+Two consequences follow:
 
-- **The width-independent claims are weaker.** The `cols = 32` numbers (exact 180 at 24
-  rounds) are the tightest available, but they are statements about one width.
-  The width-independent floor from `f_4(4) = 25` is 150 at 24 rounds and 300 at
-  48 rounds. That is still 900 / 1800 bits of differential trail weight, still
-  above the 512- and 1024-bit targets.
-- **The direction matters.** It is `f_4 ≤ f_32`, not the reverse. Quoting the
-  `cols = 32` bound for `/512` would have been the easy mistake, and it is the
-  same class of error as §10: a number that is convenient and therefore goes
-  unexamined. Here the data refutes the convenient direction immediately
-  (`f_32(5) = 34 > f_4(5) = 26`), which is how the issue was caught.
+The width-independent claims are weaker. The `cols = 32` numbers (exact 180 at
+24 rounds) are the tightest available, but they are statements about one width.
+The width-independent floor from `f_4(4) = 25` is 150 at 24 rounds and 300 at
+48 rounds. The floor is still 900 / 1800 bits of differential trail weight,
+still above the 512- and 1024-bit targets.
+
+The direction matters. It is `f_4 ≤ f_32`, not the reverse. Quoting the
+`cols = 32` bound for `/512` would have been the easy mistake, and it is the
+same class of error as §10: a number that is convenient and therefore goes
+unexamined. Here the data refutes the convenient direction immediately
+(`f_32(5) = 34 > f_4(5) = 26`), which is how the issue was caught.
 
 ---
 
@@ -695,7 +698,7 @@ it is at least 108*. Then the window lemma chained two of those into
 README's claims table.
 
 A plain, unconstrained 12-round run later returned a valid trail with **95**
-active S-boxes, below the "proven" 108. That is what exposed it.
+active S-boxes, below the "proven" 108. The 95-active trail exposed it.
 
 ### The fix
 
@@ -744,8 +747,8 @@ Monotonicity is one-directional: `f(R) ≥ f(L)` for `L < R`. It says nothing
 about smaller instances. With `f(24) = 180` cached, a later
 `--rounds 1-7` invocation would have asked the 1-round instance for at least 180
 active S-boxes, infeasible, and the solver would have reported it as such
-rather than as the mistake it was. It only stayed invisible because sweeps were
-always run ascending from a fresh file.
+rather than as the mistake it was. It only stayed invisible because sweeps
+were always run ascending from a fresh file.
 
 Both rules are now one function, and it is tested directly rather than by
 running a solver:
@@ -794,7 +797,7 @@ on it. The Rust and JavaScript implementations now agree on all 48 vectors,
 including the 96-round one, the 48-round high-margin one and the AEAD, SIV and
 commit vectors added later.
 
-This is the same failure mode as §1 and §8, in a different disguise: the spec
+The same failure mode appears in §1 and §8, in a different disguise: the spec
 was incomplete in one place, and each language filled the gap differently. A
 single implementation cannot notice that.
 
@@ -859,8 +862,8 @@ table-free path costs roughly twice the table path (about 4.96 versus 9.26 MiB/s
 for a 64 KiB seal); earlier 7x and 20x figures predate the optimised table-free
 JavaScript path. The optional N-API addon (`native/`) wraps the same Rust core
 for the JavaScript API, loads unless disabled or incompatible, falls back to
-WebAssembly when present, and otherwise falls back to pure JavaScript. This is
-a speed change only: no output byte, profile or round count moved.
+WebAssembly when present, and otherwise falls back to pure JavaScript. The
+optimisation changes speed only: no output byte, profile or round count moved.
 
 The `/256` numbers in the dedicated artifacts are single-machine times from a
 15 W CPU that throttles under sustained AES load; `analysis/README.md` records
@@ -870,44 +873,47 @@ Forcing the inline and then adding the plane, AES-NI and all-width paths moved
 the numbers without changing output bytes; the KATs, differential checks and
 unit tests still pass.
 
-Three caveats:
+Three caveats apply.
 
-- **Hardware-dependent, not a general speedup.** Pure JavaScript cannot reach
-  400 MiB/s for this permutation, and the native addon is a platform-specific
-  binary that requires AES-NI, so a host without the addon or the CPU features
-  uses the portable WebAssembly tier or pure JavaScript, both far below
-  400 MiB/s. Even with the addon, `/512`, `/1024`, `/256-H` and SIV stay below
-  400 MiB/s on this machine. The WebAssembly tier is about 3.4x to 9.4x slower
-  than the addon.
-- **Not constant-time.** Keyed modes in both implementations default to the
-  table-free path, and on AES-NI CPUs they dispatch to AES-NI; without AES-NI
-  Rust uses the plane-resident path at every supported width, while the
-  WebAssembly tier has no AES-NI path and uses that SIMD128 plane path for
-  whole-message operations. Hash and XOF use the same AES-NI path in Rust and
-  the addon, and the table-free plane path in the WebAssembly tier. That removes
-  secret-indexed table loads from the source, but there is no masked arithmetic,
-  no proof and only a narrow one-line cache screen. Fixed-versus-random timing
-  measurements cover the Rust keyed and direct plane paths at 32, 64 and 128
-  columns, the `/256-H` profile, the table path and tag comparison, and 50
-  JavaScript public-API workloads (2 controls and 48 real) on the native,
-  WebAssembly and pure tiers (controls, `permuteCT`, `seal`, `open`,
-  SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
-  failure screens at `/256`, malformed SC version and short frames at `/256`
-  and `/1024`, and `ctEqual`; `docs/17-side-channel.md`); other failure
-  positions, arbitrary malformed inputs and validation errors are untimed, the
-  JavaScript runs were not affinity-pinned, and AES-NI is assumed
-  data-independent rather than proven so. A targeted x86-64 Flush+Reload test of
-  the 64-byte line at `SBOX + 128` observed the expected table-path line access
-  in one table round at 32 columns (`table-round` `t = 348.92` and `343.338`)
-  and no evidence on that line for table-free `ct-round` and `plane-permute`
-  (`|t| <= 1.92`); it covers one CPU, one line and one round, and is not key
-  recovery or a full cache audit. Built-in paths wipe selected secret buffers, failed-open outputs
-  and the used WebAssembly linear-memory scratch region, but these are
-  best-effort source-level wipes, not exhaustive erasure; see
-  `docs/17-side-channel.md` section 9.
-- **The table path is still selectable.** `{ tableFree: false }` restores it
-  for benchmarking or for a caller who accepts the cache-timing risk. It is not
-  a safe default and the documentation does not present it as one.
+The speedup is hardware-dependent, not general. Pure JavaScript cannot reach
+400 MiB/s for this permutation, and the native addon is a platform-specific
+binary that requires AES-NI, so a host without the addon or the CPU features
+uses the portable WebAssembly tier or pure JavaScript, both far below
+400 MiB/s. Even with the addon, `/512`, `/1024`, `/256-H` and SIV stay below
+400 MiB/s on this machine. The WebAssembly tier is about 3.4x to 9.4x slower
+than the addon.
+
+Neither path is constant-time. Keyed modes in both implementations default to
+the table-free path, and on AES-NI CPUs they dispatch to AES-NI; without AES-NI
+Rust uses the plane-resident path at every supported width, while the
+WebAssembly tier has no AES-NI path and uses that SIMD128 plane path for
+whole-message operations. Hash and XOF use the same AES-NI path in Rust and
+the addon, and the table-free plane path in the WebAssembly tier. That removes
+secret-indexed table loads from the source, but there is no masked arithmetic,
+no proof and only a narrow one-line cache screen. Fixed-versus-random timing
+measurements cover the Rust keyed and direct plane paths at 32, 64 and 128
+columns, the `/256-H` profile, the table path and tag comparison, and 50
+JavaScript public-API workloads (2 controls and 48 real) on the native,
+WebAssembly and pure tiers (controls, `permuteCT`, `seal`, `open`,
+SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC
+failure screens at `/256`, malformed SC version and short frames at `/256`
+and `/1024`, and `ctEqual`; `docs/17-side-channel.md`); other failure
+positions, arbitrary malformed inputs and validation errors are untimed, the
+JavaScript runs were not affinity-pinned, and AES-NI is assumed
+data-independent rather than proven so. Targeted x86-64 Flush+Reload tests of
+all four 64-byte S-box cache lines at 32, 64 and 128 columns observed the
+expected table-path line access in every one-round table cell (`table-round*`
+`|t| = 208.569` to `355.319` across five runs) and no evidence on those lines
+for table-free one-round and full scalar/plane permutations (`|t| <= 3.54`);
+they cover one CPU and one table alignment, and are not key recovery or a full
+table-path cache audit. Built-in paths wipe selected secret buffers, failed-open outputs
+and the used WebAssembly linear-memory scratch region, but these are
+best-effort source-level wipes, not exhaustive erasure; see
+`docs/17-side-channel.md` section 9.
+
+The table path is still selectable. `{ tableFree: false }` restores it
+for benchmarking or for a caller who accepts the cache-timing risk. It is not
+a safe default and the documentation does not present it as one.
 
 ### 11.3 What a faster implementation does and does not mean
 
@@ -927,7 +933,7 @@ results and the positive controls.
 
 Four results changed the picture:
 
-1. **The constants are load-bearing.** Without them, every p-periodic subspace
+1. **The constants are essential.** Without them, every p-periodic subspace
    is invariant, so `XHA-24/256` would be a 16-byte (128-bit) permutation
    wearing a 1024-bit costume. With them, no tested symmetry survives and one
    round is enough to leave the periodic subspace.
@@ -955,7 +961,7 @@ Four results changed the picture:
    column-rotation constant defect differs at every round. A 10-bit input
    subspace reaches algebraic degree 10 by round 4 at `cols = 32`, round 5 at 64
    and round 9 at 128, with every sampled bit at degree 9 or 10 at the profile
-   round. These are negative searches, not proofs; sections 4b, 7b and 7c of
+   round. The scans are negative results, not proofs; sections 4b, 7b and 7c of
    `docs/06` state the limits.
 
 The differential bounds are unaffected: constants cancel in differences, and
@@ -965,16 +971,17 @@ support weight, not a realisable differential -- the DDT gives the matching
 
 ---
 
-## 13. Side-channel surface: a table-free path
+## 13. Side-channel exposure: a table-free path
 
-The table path indexes a 256-byte S-box with secret data. That is the main
-implementation-level leak in the reference: cache timing can, in principle,
-recover S-box indices. A targeted Flush+Reload test in
-`docs/17-side-channel.md` section 4.7 observes the expected secret-indexed
-cache-line access in one table round at 32 columns on one CPU, while table-free
-`ct-round` and plane permutation do not touch that tested line; it is not key
-recovery or a full cache audit. Two changes reduce the table exposure without
-changing the permutation.
+The table path indexes a 256-byte S-box with secret data. That secret-indexed
+lookup is the main implementation-level leak in the reference: cache timing can,
+in principle, recover S-box indices. Targeted Flush+Reload tests in
+`docs/17-side-channel.md` sections 4.7 and 4.8 observe the expected
+secret-indexed cache-line access in one table round per width on the four S-box
+cache lines at 32, 64 and 128 columns on one CPU, while table-free one-round
+and full scalar/plane permutations do not touch those tested lines; they are
+not key recovery or a full table-path cache audit. Two changes reduce the table
+exposure without changing the permutation.
 
 First, `xtime`, `gmul` and the forward `MixColumns` are branchless. The previous
 forward `MixColumns` branched on the high bit of each secret byte.
@@ -1030,7 +1037,8 @@ class-dependent timing on the test machine (largest real `abs(t) = 4.08`,
 below the 4.5 screening threshold); the earlier r2 wasm human `open-fail-1024`
 cell (`t = -4.76`) was borderline and did not reproduce in the JSON run (`1.25`)
 or a targeted 60,000-sample repeat (`-1.88`). They are not a cache-timing test;
-a separate targeted Flush+Reload test covers one S-box line as noted above.
+separate targeted Flush+Reload tests cover the four S-box cache lines as noted
+above.
 Other failure positions, arbitrary malformed inputs, validation errors and
 masked implementations are untimed, the JavaScript runs were not
 affinity-pinned, the WebAssembly measurement includes the engine and JIT
@@ -1067,8 +1075,8 @@ length panic or typed-array creation error. The wasm ABI zeroes `xha24_alloc`,
 wipes in `xha24_dealloc`, and wipes the whole output slice on failed calls; the
 JS adapter wipes the used scratch region in `finally` on success, failure, throw
 and before reallocation. Tests in `tests/wipe.test.js`, `tests/wasm.test.js`,
-the Rust unit tests and native guard tests observe these call sites. This is
-best-effort cleanup, not an exhaustive-erasure guarantee: compiler temporaries,
+the Rust unit tests and native guard tests observe these call sites. The cleanup
+is best-effort, not an exhaustive-erasure guarantee: compiler temporaries,
 registers, allocator metadata/copies, JavaScript/WebAssembly engine internals,
 caller-owned inputs and successful outputs handed to callers remain outside it.
 See `docs/17-side-channel.md` section 9.

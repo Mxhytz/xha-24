@@ -223,9 +223,9 @@ byte growing from 1 to 4 to 16 and reaching the whole state at round 12 for
 | Clustering budget | 180 active S-boxes give 1080 trail bits; 2^568 same-support trails would be needed to reach 2^-512, 2^824 to reach 2^-256. Existence unproven |
 | Table-free S-box and permutation | Default for keyed modes; Rust and the optional JS addon use AES-NI at 32, 64 and 128 columns on supporting CPUs, with plane-resident bitsliced fallbacks at every width in Rust and the WebAssembly tier, and table-free JS paths in pure JS; byte-for-byte equal to the table path; no secret-indexed lookup in the source |
 | Fixed-versus-random timing of the Rust and JavaScript tiers | Measured at 20,000 samples on one machine with positive controls. Rust all-width r4: positive controls `abs(t) = 246.38`/`334.54`, largest real `abs(t) = 2.66`. JavaScript r3, 50 workloads (2 controls and 48 real) on native, wasm and pure tiers (controls, `permuteCT`, `seal`, `open`, SIV/commit/SC seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens at `/256`, malformed SC version and short frames at `/256` and `/1024`, `ctEqual`): all 48 real workloads `no evidence` in all six runs, positive controls `abs(t) = 198.15` to `251.18`, negative control at most `2.89`, largest real `abs(t) = 4.08` (pure human `seal-256h`; JSON maxima 3.35 native, 3.02 wasm, 3.59 pure). An earlier 23-workload r2 wasm human `open-fail-1024` cell (`t = -4.76`) did not reproduce (`1.25` JSON, `-1.88` targeted 60,000-sample repeat); r3 repeated it with no evidence (`-1.79` human, `1.33` JSON). Not a constant-time proof; see `docs/17-side-channel.md` |
-| Targeted Flush+Reload cache timing of the table S-box | `rust/src/bin/cache-timing.rs` (`npm run timing:cache`), one x86-64 CPU, 20,000 samples, two separate runs pinned to CPU 0, target 64-byte line at `SBOX + 128`: `control-constant` `t = 0.44`/`0.130`, `control-leaky` `310.50`/`256.913`, `table-round` `348.92`/`343.338` (`LEAK`, expected secret-indexed table-line access), `ct-round` `-1.92`/`-0.103`, `plane-permute` `1.47`/`1.178`. One CPU, one line, one round and one 32-column plane permutation; not key recovery, a full cache audit or a constant-time proof; see `docs/17-side-channel.md` section 4.7 |
+| Targeted Flush+Reload cache timing of the table S-box | `rust/src/bin/cache-timing.rs` (`npm run timing:cache`), one x86-64 CPU, five 20,000-sample runs pinned to CPU 0 with 64-byte-aligned `SBOX`, covering all four S-box cache lines and 14 workloads at 32, 64 and 128 columns. Every `table-round*` workload (`table-round`, `-512`, `-1024`) showed `LEAK` in all five runs (`|t| = 208.569` to `355.319`), confirming expected secret-indexed table-line access; controls behaved (`control-leaky` `|t| = 190.081` to `262.416`, `control-constant` `|t| <= 2.340`); all 45 table-free cells (`ct-round*`, `ct-permute*`, `plane-permute*`, including full 24/48/96-round permutations) reported `no evidence` (`|t| <= 3.54`). Not key recovery, not a full table-path cache audit or a constant-time proof; see `docs/17-side-channel.md` section 4.8. Historical one-line r1 results remain in section 4.7 |
 | Best-effort zeroization and scratch cleanup | Volatile wipes in Rust, built-in sink wipe-on-failure, native output guard, zeroed wasm allocations and deallocation/failure wipes, wasm adapter `finally` scratch wipes, pure-JS scratch/temp/failed-plaintext wipes. Not an exhaustive-erasure guarantee; see `docs/17-side-channel.md` section 9 |
-| Non-normative conformance candidate and specification bundle | `npm run spec:check` recomputes the freeze-candidate SHA-256 manifest; `npm run conformance` checks the frozen manifest, KAT schema, Rust vector mix, re-derived splitmix64 round constants and all 48 operation vectors (72 vector checks); `npm run spec:bundle:check` verifies the deterministic `xha-24-spec-bundle/1` artifact in the package (99,264 bytes, SHA-256 `acddd17c71a9b6f70aa705f87b37e4b7e536d3ec65d9ef8b4dc845283c87c4fc`). CI and `npm run verify` run the manifest check, and CI also runs the conformance and bundle checks, as internal consistency gates. Not a standard, independent test or review; see `docs/19-conformance-candidate.md` |
+| Non-normative conformance candidate and specification bundle | `npm run spec:check` recomputes the freeze-candidate SHA-256 manifest; `npm run conformance` checks the frozen manifest, KAT schema, Rust vector mix, re-derived splitmix64 round constants and all 48 operation vectors (72 vector checks); `npm run spec:bundle:check` verifies the deterministic `xha-24-spec-bundle/1` artifact in the package (99,264 bytes, SHA-256 `426c71e43a3fbe2a1dbfbd12cd38c8aa2b62738f189debd1ec3c9d7279541ba5`). CI and `npm run verify` run the manifest check, and CI also runs the conformance and bundle checks, as internal consistency gates. Not a standard, independent test or review; see `docs/19-conformance-candidate.md` |
 | Integral margin over the frontier death | One-byte: 12.0 rounds at `/256`, 25.33 at `/512`, 52.0 at `/1024` (2.00x, 2.12x, 2.18x). Three-byte at `cols = 32`: 14-round frontier, so 10.0 rounds (1.71x) at `/256` and 34 (3.43x) at `/256-H`. The frontier model is empirical |
 | Even-split boomerang budget | 2^824 same-support quartets at `/256`, 2^1904 at `/256-H`, 2^1544 at `/512`, 2^3344 at `/1024` to reach 2^-256. Arithmetic on single-trail pairs; clusters and asymmetric splits open |
 | IND-CCA and INT-CTXT for the duplex | Reduction sketch, conditional on an ideal permutation |
@@ -255,11 +255,11 @@ arbitrary byte cap. A caller that accepts untrusted sizes must bound message, AD
 XOF and KDF output lengths itself; `docs/16-open-issues.md` records that gap.
 
 `XHA-24-SC` is the profile that differs most from AES-GCM in the mode layer.
-AES-GCM is not misuse-resistant, is not key-committing and does not carry its
-nonce. `XHA-24-SC` provides all three in one call. That is a property of the
-construction, not a claim of greater security: the permutation is unproven, the
-keyed reference path is table-free but not proven constant-time, and nothing
-here has been reviewed.
+AES-GCM is not misuse-resistant, is not key-committing and does not include its
+nonce in the output. `XHA-24-SC` provides all three in one call. Those properties
+belong to the construction and do not claim greater security: the permutation is
+unproven, the keyed reference path is table-free but not proven constant-time,
+and nothing here has been reviewed.
 
 ## Performance
 
@@ -283,9 +283,9 @@ core through a SIMD128-vectorised bitsliced plane-resident path; it has no
 AES-NI path. `analysis/bench-js-wasm-r4.json` records `/256`, `/512`, `/1024` and
 `/256-H` hash rates of 51.79, 30.71, 15.69 and 27.26 MiB/s and seal rates of
 46.92, 29.20, 15.10 and 25.95 MiB/s on a 64 KiB message (medians; best hash
-51.95/31.12/15.98/27.47). That is about 5.4x to 9.2x the pure-JavaScript rate and
-about 3.4x to 9.4x below the native addon; it remains far below 400 MiB/s. The
-Rust artifact is `analysis/bench-rust-r4.json`:
+51.95/31.12/15.98/27.47). Those rates are about 5.4x to 9.2x the pure-JavaScript
+rate and about 3.4x to 9.4x below the native addon; they remain far below
+400 MiB/s. The Rust artifact is `analysis/bench-rust-r4.json`:
 
 | Profile | Pure JS hash | JS + native hash | JS + wasm hash | Rust hash | Pure JS seal | JS + native seal | JS + wasm seal | Rust seal |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -374,7 +374,7 @@ $ npm run timing        # Rust fixed-versus-random timing run (20,000 samples, a
 $ npm run timing:js:smoke  # JavaScript timing harness self-test
 $ npm run timing:js        # JavaScript public-API timing; set XHA24_NO_NATIVE=1 or XHA24_NO_ACCEL=1 for wasm or pure
 $ npm run timing:cache:smoke # Flush+Reload cache harness self-test (x86-64)
-$ npm run timing:cache     # Flush+Reload test of one S-box cache line (x86-64)
+$ npm run timing:cache     # Flush+Reload test of S-box cache lines (--line 0..3, x86-64)
 ```
 
 `npm run verify` includes `spec:check`, the conformance runner and the bundle
@@ -387,7 +387,7 @@ Contributions follow `CONTRIBUTING.md`. Security reports follow `SECURITY.md`.
 
 ## Status
 
-- Version 0.2.0, pre-alpha.
+- Version 0.2.2, pre-alpha.
 - Reviewed by nobody. Suitable for reading, testing and attacking.
 - Not suitable for protecting data.
 - Production readiness is a gap analysis, not a claim: see

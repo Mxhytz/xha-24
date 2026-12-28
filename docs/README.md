@@ -50,13 +50,11 @@ protect real data with this.**
 
 Three kinds of statement appear throughout, and they are not interchangeable:
 
-- **Tested.** A property is checked by `npm test` or a script in `scripts/`.
-  Reproducible on any machine with Node 20 or later.
-- **Measured.** A bound or throughput number comes from a recorded run. The
-  inputs and command are named so the result can be reproduced.
-- **Argued.** A security statement is a reduction sketch or a citation. It is
-  conditional on an ideal permutation, and the condition is stated where it is
-  used.
+| Kind | Meaning |
+|---|---|
+| Tested | A property is checked by `npm test` or a script in `scripts/`. Reproducible on any machine with Node 20 or later. |
+| Measured | A bound or throughput number comes from a recorded run. The inputs and command are named so the result can be reproduced. |
+| Argued | A security statement is a reduction sketch or a citation. It is conditional on an ideal permutation, and the condition is stated where it is used. |
 
 The permutation is not proven. No claim in these documents is evidence that
 XHA-24 is safe to deploy. See [`../SECURITY.md`](../SECURITY.md).

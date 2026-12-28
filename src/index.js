@@ -28,7 +28,7 @@ const {
   InvalidNonceError,
 } = require('./errors');
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.2';
 
 const PROFILES = Object.freeze({
   '256': Object.freeze({

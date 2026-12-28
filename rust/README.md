@@ -4,10 +4,10 @@
 
 This crate exists for two reasons:
 
-1. **Cross-check the reference implementation.** Two independent
-   implementations of the same spec, in different languages, agreeing on every
-   frozen KAT, is the cheapest bug detector there is. It already found one real
-   defect, see "What this caught" below.
+1. **Cross-check the reference implementation.** Agreement between two
+   independent implementations of the same spec, in different languages, on
+   every frozen KAT, is the cheapest bug detector available. It already found
+   one real defect, see "What this caught" below.
 2. **Measure the design instead of the interpreter.** The pure-JavaScript
    reference now runs at about 10.4 MiB/s for the `/256` hash on this machine,
    the repository's optional native addon runs this crate's AES-NI core at
@@ -59,15 +59,15 @@ bytes* as `npm test`, not against a hand-maintained copy.
 
 Reports, per profile:
 
-- **permutation MiB/s**: state bytes processed per second through the table
+- permutation MiB/s: state bytes processed per second through the table
   S-box. This measures the round function directly.
-- **permutation keyed MiB/s**: the same for the keyed path. Every supported
+- permutation keyed MiB/s: the same for the keyed path. Every supported
   width (`/256`, `/256-H`, `/512`, `/1024`) dispatches to AES-NI when the CPU
   has `aes`, `sse4.1` and `avx`; without it, keyed modes fall back to the
   plane-resident bitsliced permutation at 32, 64 and 128 columns, with the
   scalar table-free path remaining only for unsupported widths.
-- **hash MiB/s**: message bytes per second, comparable to `npm run bench`.
-- **seal / open MiB/s**: AEAD message bytes per second with the keyed default.
+- hash MiB/s: message bytes per second, comparable to `npm run bench`.
+- seal / open MiB/s: AEAD message bytes per second with the keyed default.
 
 Measured on this machine (4 logical cores, `opt-level=3`, fat LTO, AES-NI
 available, 64 KiB keyed message; recorded in `../analysis/bench-rust-r4.json`
@@ -115,7 +115,7 @@ The benchmark's round loop and the host's thermal state account for the rest.
 The full comparison against AES-256-GCM, SHA-2, SHA-3 and ChaCha20 is in
 `../docs/09-comparison.md`, produced by `node ../scripts/compare-bench.js`.
 
-Two things worth noting:
+Two throughput details from this run:
 
 - `/1024` runs at roughly one third of the `/512` hash rate in this run. Its
   state and round count are each twice `/512`, and the wider register working
@@ -171,8 +171,8 @@ is linear and costs XORs, the transpose is a SWAR 8x8 bit-matrix transpose, and
 the S-box core is the Boyar-Peralta circuit adapted from BearSSL's MIT-licensed
 `br_aes_ct_bitslice_Sbox` (notice in `src/sbox_bp.rs`). The core is now 11.1x
 the scalar S-box, and the full plane permutation is 6.75x the scalar table-free
-permutation and 0.80x the table permutation. That was enough to integrate it for
-keyed `/256` and later generalize it to all supported widths; hash and XOF
+permutation and 0.80x the table permutation. That speed was enough to integrate
+it for keyed `/256` and later generalize it to all supported widths; hash and XOF
 remain on the table path in Rust because their input is public and the table
 path is still faster, while the WebAssembly tier uses the SIMD128 plane path
 for them.
@@ -211,44 +211,57 @@ seal/open and `open-fail-*` at all four profiles, SIV/commit/SC failure screens
 at `/256`, malformed SC version and short frames at `/256` and `/1024`, and
 `ctEqual`).
 
-That is a measurement, not a constant-time proof: it is one CPU, one compiler
-and one input model, the JavaScript runs were not affinity-pinned, other
-failure positions, arbitrary malformed inputs and validation errors are
-untimed. A separate targeted x86-64 Flush+Reload cache test covers one S-box
-line as below. The full method, results and limits are in
+The result is a measurement, not a constant-time proof: it covers one CPU, one
+compiler and one input model. The JavaScript runs were not affinity-pinned.
+Other failure positions, arbitrary malformed inputs and validation errors are
+untimed. A separate targeted x86-64 Flush+Reload cache test covers all four
+S-box cache lines as below. The full method, results and limits are in
 `../docs/17-side-channel.md`.
 
 ## Cache timing
 
 `xha24-cache-timing` (`src/bin/cache-timing.rs`, `npm run timing:cache`,
-`npm run timing:cache:smoke`) is an x86-64 Flush+Reload test of the 64-byte
-cache line containing `SBOX[128]` (two lines after the line containing
-`SBOX[0]`). Each sample flushes the target line, runs one workload, and times
+`npm run timing:cache:smoke`) is an x86-64 Flush+Reload test of the four
+64-byte cache lines of the 64-byte-aligned `SBOX` table. `--line N` selects
+line 0 (`SBOX + 0`), 1 (`SBOX + 64`), 2 (`SBOX + 128`, the default) or 3
+(`SBOX + 192`); the baseline line is line 0 unless line 0 is the target, then
+it is line 2. Each sample flushes the target line, runs one workload, and times
 one volatile reload with `RDTSC`; the 1% trimmed Welch t-test and thresholds
-match `xha24-timing`. The five workloads are `control-constant` (negative
-control), `control-leaky` (synthetic positive control), `table-round` (one
-`apply_round` at 32 columns, where class 0 uses `rc[0]` so every S-box index is
-0 and class 1 uses `rc[0] XOR random` so its lookups cover the table),
-`ct-round` (the same two states through table-free `apply_round_ct`) and
-`plane-permute` (fixed versus random bytes through `bitslice::permute_planes`
-at 32 columns / 24 rounds).
+match `xha24-timing`. The 14 workloads are `control-constant` (negative
+control), `control-leaky` (synthetic positive control), `table-round`,
+`ct-round`, `ct-permute` and `plane-permute` at 32 columns / 24 rounds, plus
+`-512` (64 / 48) and `-1024` (128 / 96) variants of the four real workloads.
+`table-round*` runs one `apply_round` with class 0 on the baseline line and
+class 1 on a random state that covers the table; `ct-round*` runs the same
+inputs through table-free `apply_round_ct`; `ct-permute*` and `plane-permute*`
+run full table-free scalar and plane permutations on fixed versus random
+states. `--only LIST` matches substrings, so `--only table-round` runs all
+three widths.
 
 ```console
 $ cargo run --release --bin xha24-cache-timing -- --samples 20000 --warmup 2000 --label "machine"
 $ cargo run --release --bin xha24-cache-timing -- --samples 20000 --warmup 2000 --json
+$ cargo run --release --bin xha24-cache-timing -- --line 0 --json --label "line0"
 $ cargo run --release --bin xha24-cache-timing -- --self-test
 ```
 
-Two separate runs pinned to CPU 0 on 2026-12-25
-(`../analysis/cache-timing-r1.txt` human and `../analysis/cache-timing-r1.json`
-JSON) gave: `control-constant` `t = 0.44`/`0.130`; `control-leaky`
-`310.50`/`256.913`; `table-round` `348.92`/`343.338` (expected secret-indexed
-S-box line access); `ct-round` `-1.92`/`-0.103`; and `plane-permute`
-`1.47`/`1.178`. The table result confirms the documented cache risk on one
-line. It covers one CPU, one cache line, one table round at 32 columns and one
-32-column plane permutation; it is not key recovery, a full cache audit or a
-constant-time proof, and does not cover other S-box lines, widths, full
-permutations, Prime+Probe, other CPUs/engines, power or fault attacks.
+Five separate runs pinned to CPU 0 on 2026-12-28
+(`../analysis/cache-timing-r2.txt` human line 2; `../analysis/cache-timing-r2.json`
+JSON line 2; `../analysis/cache-timing-r2-line0.json`,
+`../analysis/cache-timing-r2-line1.json` and
+`../analysis/cache-timing-r2-line3.json` JSON lines 0, 1 and 3) gave: all 15
+`table-round*` cells `LEAK` (`|t| = 208.569` to `355.319`); controls behaved
+(`control-leaky` `|t| = 190.081` to `262.416`, `control-constant` `|t| <= 2.340`);
+and all 45 table-free cells `no evidence` (`|t| <= 3.54`, with full table-free
+permutations at 32, 64 and 128 columns). The table results confirm the
+documented cache risk on all four S-box lines and all three widths. The r2
+test covers one CPU and one table alignment; it is not key recovery, a full
+table-path cache audit or a constant-time proof, and does not cover a full
+table-path permutation, non-S-box cache lines, the `/256-H` 48-round schedule
+in this harness, Prime+Probe, other CPUs/engines, or power and fault attacks.
+The historical one-line r1 results (2026-12-25) are in
+`../analysis/cache-timing-r1.txt` and `.json`; see
+`../docs/17-side-channel.md` sections 4.7 and 4.8.
 
 This harness is also what exposed the codegen discrepancy above. Run it on a
 quiet machine and do not make it a per-push CI gate; timing noise on a shared
@@ -271,9 +284,9 @@ The fix was to make `rounds` an explicit field of every permutation vector
 (`scripts/gen-kat.js`, `tests/kat.test.js`). The vectors now describe the
 permutation that the profiles actually use, and both implementations agree.
 
-That is the whole argument for having two implementations: a spec that is
-under-specified in one place will be under-specified differently in each
-language, and the disagreement surfaces immediately.
+The cross-check is the whole argument for having two implementations: a spec
+that is under-specified in one place will be under-specified differently in
+each language, and the disagreement surfaces immediately.
 
 ## Zeroization and cleanup
 
@@ -289,7 +302,7 @@ themselves. Tests in `src/wipe.rs`, `src/sink.rs` and the AEAD, SIV, commit and
 SC modules (`failed_open_wipes_written_output`) cover the helpers and built-in
 failure paths.
 
-This is best-effort source-level cleanup, not an exhaustive-erasure or
+The cleanup is best-effort and source-level, not an exhaustive-erasure or
 constant-time guarantee: compiler temporaries, registers, allocator copies and
 other copies outside the explicitly wiped buffers can retain values. See
 `../docs/17-side-channel.md` section 9.
@@ -309,20 +322,20 @@ other copies outside the explicitly wiped buffers can retain values. See
 | `src/siv.rs` | SIV profile |
 | `src/commit.rs` | committing AEAD |
 | `src/sc.rs` | SIV + commitment + framed nonce |
-| `src/lib.rs` | profiles and the public surface |
+| `src/lib.rs` | profiles and the public API |
 | `src/wipe.rs` | volatile-store zeroization helpers and compiler fence |
 | `src/sink.rs` | `ByteSink`/`SliceSink` output handling and failed-open wipes |
 | `src/bin/kat.rs` | cross-check against the JS KATs |
 | `src/bin/bench.rs` | throughput measurement |
 | `src/bin/aesni-bench.rs` | rounds sweep, AESENC-only floor and hash fit |
 | `src/bin/timing.rs` | fixed-versus-random timing harness for all widths and modes, with controls |
-| `src/bin/cache-timing.rs` | targeted x86-64 Flush+Reload cache-timing harness for one S-box line, with controls |
+| `src/bin/cache-timing.rs` | targeted x86-64 Flush+Reload cache-timing harness for all four S-box lines and 32/64/128-column workloads, with controls |
 | `src/bin/bitslice.rs` | S-box and plane-permutation benchmark |
 | `tests/vectors.txt` | generated; do not edit |
 
 ## Deliberate non-goals
 
-- **No constant-time default S-box outside AES-NI.** All profile hash, XOF
+- No constant-time default S-box outside AES-NI. All profile hash, XOF
   and keyed modes use AES-NI when the CPU has it. Without AES-NI, keyed modes
   use the plane-resident bitsliced path at every supported width (32, 64 and
   128 columns), the scalar table-free path remains only for unsupported widths,
@@ -336,12 +349,13 @@ other copies outside the explicitly wiped buffers can retain values. See
   (`../docs/17-side-channel.md`). Those measurements are not proofs, cover one
   machine and one input model, and leave other failure positions, arbitrary
   malformed inputs and validation errors untested. A separate targeted x86-64
-  Flush+Reload test covers one 64-byte S-box line and observes the expected
-  table-path line access while `ct-round` and `plane-permute` show no evidence
-  on that line; it is not a full cache audit and leaves other S-box lines,
-  widths, full permutations, cache attacks beyond Flush+Reload and other CPUs
-  untested.
-- **SIMD and `unsafe` are confined to a few modules and the supported widths.**
+  Flush+Reload test covers all four 64-byte S-box lines at 32, 64 and 128
+  columns and observes the expected table-path line access while the table-free
+  one-round and full scalar/plane permutations show no evidence on those lines;
+  it is not a full cache audit and leaves a full table-path permutation,
+  non-S-box cache lines, the `/256-H` 48-round schedule in this harness, cache
+  attacks beyond Flush+Reload and other CPUs untested.
+- SIMD and `unsafe` are confined to a few modules and the supported widths.
   `src/aesni.rs` implements `/256`, `/512` and `/1024` on x86-64 behind a
   runtime `aes`/`sse4.1`/`avx` check, so a CPU without those features falls
   back and gets the same bytes. `src/bitslice_wasm.rs` uses `core::arch::wasm32`
@@ -352,6 +366,6 @@ other copies outside the explicitly wiped buffers can retain values. See
   and table paths. Numbers for the C-intrinsic path are therefore not
   comparable to the pure-JavaScript rows, and `../docs/09-comparison.md` says
   so.
-- **Bounds checks are still in the scalar paths.** The AES-NI path indexes
+- Bounds checks are still in the scalar paths. The AES-NI path indexes
   fixed-size buffers, so the comparison is not distorted by removed checks
   elsewhere.

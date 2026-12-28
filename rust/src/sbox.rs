@@ -243,7 +243,23 @@ const fn make_inv_sbox() -> [u8; 256] {
     t
 }
 
-pub static SBOX: [u8; 256] = make_sbox();
+/// 64-byte-aligned S-box table.
+///
+/// The table is 256 bytes, so alignment makes it occupy exactly four 64-byte
+/// cache lines at `SBOX + 0`, `SBOX + 64`, `SBOX + 128` and `SBOX + 192`.
+/// The Flush+Reload cache harness targets those four lines directly.
+#[repr(align(64))]
+pub struct AlignedSbox([u8; 256]);
+
+impl std::ops::Deref for AlignedSbox {
+    type Target = [u8; 256];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+pub static SBOX: AlignedSbox = AlignedSbox(make_sbox());
 pub static INV_SBOX: [u8; 256] = make_inv_sbox();
 
 #[cfg(test)]
@@ -259,6 +275,11 @@ mod tests {
         assert_eq!(SBOX[0xff], 0x16);
         assert_eq!(INV_SBOX[0x63], 0x00);
         assert_eq!(INV_SBOX[0xed], 0x53);
+    }
+
+    #[test]
+    fn sbox_is_cache_line_aligned() {
+        assert_eq!(SBOX.as_ptr() as usize % 64, 0);
     }
 
     #[test]

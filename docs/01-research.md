@@ -1,4 +1,4 @@
-# XHA-24: Phase 0 Research
+# XHA-24: phase 0 research
 
 > **XHA-24** = *Xtended Hashing Algorithm, 1024-bit base state, rounds scaled with width (24/48/96).*
 > This document is the evidence base for the design. Nothing here is implemented yet.
@@ -18,12 +18,9 @@ AES-GCM is not weak. It is *extremely* well analysed, hardware-accelerated on ev
 since ~2010, and has survived 25 years of attack. SHA-3 survived a 5-year open competition with
 51 submissions. ChaCha20 survived 18 years including the eSTREAM and CAESAR meat grinders.
 
-XHA-24, on day one, has:
-
-- **0** years of third-party cryptanalysis
-- **0** published differential/linear trails (until we compute them)
-- **0** independent implementations
-- **0** security proofs (until we write them)
+As of this writing, XHA-24 has no years of third-party cryptanalysis, no
+published differential or linear trails (until we compute them), no independent
+implementations and no security proofs (until we write them).
 
 So "better than AES-GCM" can only ever mean **"better at these specific failure modes, with a
 worse maturity profile."** Claims beyond that scope are not supported.
@@ -73,8 +70,8 @@ Encrypt-then-MAC. 128-bit block, 96-bit nonce recommended, 128-bit tag.
 
 2. **Random 96-bit nonces silently cap the key.** With random nonces the forgery advantage is
    ~`q²/2⁹⁷`. NIST SP 800-38D requires collision probability < 2⁻³², which limits a key to
-   **~2³² messages**. At 50k msg/s that is ~24 hours per key. This is the single biggest
-   operational landmine in deployed cryptography.
+   **~2³² messages**. At 50k msg/s that is ~24 hours per key. The random-nonce
+   limit is the single biggest operational landmine in deployed cryptography.
 
 3. **No key commitment.** A ciphertext can be crafted to decrypt validly under *multiple keys*.
    Len–Grubbs–Ristenpart (USENIX Sec 2021) build **partitioning oracles**: AES-GCM key
@@ -97,17 +94,17 @@ and avoid a 128-bit state.
 ### 2.2 AES-SIV (RFC 5297) and AES-GCM-SIV (RFC 8452)
 
 **What they fix.** The SIV construction computes `IV = PRF(K₁, N ‖ AD ‖ M)`, then `C = SE(K₂, M; IV)`.
-It makes nonce reuse **non-catastrophic**: reusing `(K, N)` with a different `M` yields a different
+It makes nonce reuse **non-catastrophic**: reusing `(K, N)` with a different `M` gives a different
 IV, so the keystream never repeats. Leaks only "same message, same nonce."
 
 **What they cost / still fail:**
 
 1. **Two passes over the data.** SIV is inherently two-pass; ~2/3 the speed of GCM on encryption.
 2. **Still a 128-bit block.** AES-SIV's distinguishing advantage is bounded by `B²/2¹²⁸`
-   (Rogaway–Shrimpton), i.e. ~2⁴⁸ blocks for a 2⁻³² advantage.
+   (Rogaway–Shrimpton), that is, ~2⁴⁸ blocks for a 2⁻³² advantage.
 3. **GCM-SIV's original proof was wrong.** Iwata–Seurin (ToSC 2017) showed the ePrint 2017/168
    analysis was incorrect and the bounds overly optimistic. The scheme is fine; the *claim* was
-   not. Lesson: mode proofs are load-bearing and get audited.
+   not. Lesson: mode proofs support security claims and get audited.
 4. **Key commitment is partial at best.** SIV gives *some* commitment because the tag binds the
    message, but it is not full CMT-4 commitment and has been attacked in RAE form (AEZ, Adiantum,
    HCTR2 all have key-committing attacks).
@@ -174,9 +171,10 @@ keystream block 0. 96-bit nonce, 32-bit block counter.
 3. **96-bit nonce**: same birthday ceiling as GCM unless you use XChaCha20's 192-bit nonce
    (HChaCha20 subkey derivation), which is a *workaround*, not a design property.
 4. **Authenticity is "compartmentalised"** (Degabriele et al., 2017): a nonce reuse breaks only
-   that nonce, not the whole key. This is genuinely better than GCM and worth preserving.
+   that nonce, not the whole key. This compartmentalised failure is worth preserving.
 5. **ARX diffusion bounds are hard to prove.** ChaCha has no wide-trail theorem; trail bounds are
-   empirical. This is the main reason ARX designs age worse under analysis.
+   empirical. The absence of provable bounds is the main reason ARX designs age
+   worse under analysis.
 
 **→ XHA-24 must:** keep ChaCha's *constant-time-by-construction* spirit (no tables), but prefer a
 structure with **provable** trail bounds. And it must beat 192-bit nonces, not match them.
@@ -210,8 +208,9 @@ with *double-keyed* init/final. 128-bit security. Chosen for lightweight AEAD + 
 - NIST/BSI/CCN/ITU all converge on: **use 256-bit symmetric keys and ≥256-bit hashes** for
   long-lived data. Doubling is the entire mitigation.
 - Grover parallelises badly (Zalka 1999), so real-world advantage is *less* than 2×.
-- **Practical consequence:** a 1024-bit permutation with `c = 512` gives 256-bit classical /
-  128-bit quantum security, exactly the target profile, and it is *cheap* to get there.
+
+A 1024-bit permutation with `c = 512` gives 256-bit classical / 128-bit quantum
+security, exactly the target profile, and it is *cheap* to get there.
 
 ---
 
@@ -249,12 +248,11 @@ These fall out of the research directly. They are the requirements the plan is b
    no key schedule to attack, no inverse permutation needed.
 3. **No χ on the full 1024 bits.** χ is invertible only on *odd-length* circles. 1024 is even and
    not divisible by 3 or 5, so Keccak-style χ and Xoodoo-style 3-bit χ are both structurally
-   impossible here. **This forces an SPN or ARX core.** (This is the single most important
-   geometric finding of the research phase.)
+   impossible here. **This forces an SPN or ARX core.**
 4. **Prefer SPN over ARX** because wide-trail gives *provable* lower bounds on trail weight, and
    ARX gives empirical ones. Provable bounds are the only currency we have on day one.
 5. **8-bit S-box minimum** for a 256-bit claim. A 4-bit S-box has differential uniformity 4 →
-   only 2 bits of trail weight per active S-box; 24 rounds with branch 5 yields only ~120 bits.
+   only 2 bits of trail weight per active S-box; 24 rounds with branch 5 gives only ~120 bits.
    An 8-bit S-box with δ = 4 gives 6 bits per active S-box → ~900 bits over 24 rounds. Huge margin.
 6. **Bitsliced, table-free** implementation of the S-box → removes
    secret-indexed table loads from the reference and avoids an AES-NI
@@ -264,7 +262,7 @@ These fall out of the research directly. They are the requirements the plan is b
    path at every supported width, and an optional portable WebAssembly tier
    runs the same Rust core on a SIMD128-vectorised plane path with no AES-NI
    path. The reference and
-   the table-free fallbacks still run without AES-NI. This is a design choice,
+   the table-free fallbacks still run without AES-NI. The fallback is a design choice,
    not a constant-time proof.
 7. **Double-keyed init/final** (Ascon lesson) → state recovery ≠ key recovery.
 8. **Domain separation everywhere** → distinct padding suffixes per function (hash / XOF / MAC /
@@ -292,9 +290,9 @@ XHA-24 is a *composition* of well-understood ideas, not a new branch of mathemat
 - Trail-bound search tooling: Mella et al. (ToSC 2017), XooTools, SAT/MILP-based search.
 - Round-reduction precedent: TurboSHAKE / KangarooTwelve (RFC 9861).
 
-**What is genuinely new in XHA-24:** the 1024-bit geometry (4×32 or 8×16 byte state), the
-SPN-in-sponge parameterisation, and the specific mode composition (SIV + commitment + duplex in
-one suite). Everything underneath is borrowed and cited.
+XHA-24 adds the 1024-bit geometry (4×32 or 8×16 byte state), the SPN-in-sponge
+parameterisation, and the specific mode composition (SIV + commitment + duplex
+in one suite). Everything underneath is borrowed and cited.
 
 ---
 
